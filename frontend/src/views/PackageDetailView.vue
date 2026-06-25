@@ -148,7 +148,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NButton, NIcon, NDropdown, useMessage } from 'naive-ui'
 import type { DataTableColumn } from 'naive-ui'
-import { ArrowLeft, GitGraph, RefreshCw } from 'lucide-vue-next'
+import { ArrowLeft, GitGraph } from 'lucide-vue-next'
 import api from '../api/client'
 import { usePackagesStore } from '../stores/packages'
 

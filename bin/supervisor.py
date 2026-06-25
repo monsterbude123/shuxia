@@ -3,8 +3,8 @@
 协议: .trae/rules/multi-agent-tream-mode.md
 
 用法:
-  python bin/supervisor.py                       # 前台运行守护
-  python bin/supervisor.py --reset               # 清除状态后运行
+  python bin/supervisor.py                       # 前台运行守护（自动清理旧实例 + 清状态）
+  python bin/supervisor.py --reset               # 同上（显式写法）
   python bin/supervisor.py restart <be|fe|all> [原因]  # 直接重启服务（显示日志）
   python bin/supervisor.py logs <be|fe>           # 实时查看服务日志 (tail -f)
   python bin/supervisor.py status                # 查看运行状态
@@ -15,7 +15,6 @@ import subprocess
 import sys
 import threading
 import time
-import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -27,21 +26,23 @@ MSG_FILE = ROOT / ".agent.msg"
 STATE_FILE = ROOT / ".agent.state.json"
 PID_FILE = ROOT / ".agent.pid"
 START_PS1 = ROOT / "bin" / "start.ps1"
+LOG_DIR = ROOT / "logs"
+FE_DIR = ROOT / "frontend"
+BE_DIR = ROOT / "backend"
 
 POLL_INTERVAL = 2
 COOLDOWN_SEC = 60
-CIRCUIT_FAIL_THRESHOLD = 3
-CIRCUIT_WINDOW_MIN = 5
 STOP_TIMEOUT = 15
 HEALTH_TIMEOUT = 30
 HEALTH_POLL = 2
+START_WATCH_SEC = 3  # 启动后观察秒数，检测立即崩溃
 DEDUP_SIZE = 128
 MSG_MAX_LINES = 256
 MSG_KEEP_LINES = 64
 ARCHIVE_HOURS = 24
 STATUS_INTERVAL = 5  # 每 N 秒打印一次状态
-MAX_RETRIES = 5          # 单次故障最大重试次数
-RETRY_BACKOFF_BASE = 3   # 退避基数 (秒): 3, 6, 12, 24, 48
+CIRCUIT_BREAKER_THRESHOLD = 3  # 连续失败 N 次后熔断，停止自动重启
+CIRCUIT_ALERT_CYCLES = 12  # 熔断状态下每 N 个周期（×STATUS_INTERVAL）告警一次
 
 _state_lock = threading.Lock()
 _managed_pids: dict[str, int] = {}  # 由 supervisor 启动的进程 PID
@@ -50,16 +51,31 @@ _managed_pids: dict[str, int] = {}  # 由 supervisor 启动的进程 PID
 # ── 健康检查与诊断 ──
 
 def check_health(service: str) -> bool:
+    """深度健康检查：不只检查 HTTP 200，还验证响应内容。
+    直接用 http.client（纯 Python，不依赖外部命令），
+    timeout=3 确保不会无限阻塞。
+    BE: /api/health 返回 JSON，必须包含 version 或 status 字段。
+    FE: 页面必须包含 id="app" 和 <script（Vite 正常加载标志）。
+    """
+    import http.client
+
+    port = 8765 if service == "be" else 5173
+    path = "/api/health" if service == "be" else "/"
     try:
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+        conn.request("GET", path)
+        r = conn.getresponse()
+        if r.status != 200:
+            conn.close()
+            return False
+        body = r.read().decode("utf-8", errors="replace")
+        conn.close()
         if service == "be":
-            r = urllib.request.urlopen("http://127.0.0.1:8765/api/health", timeout=3)
-            return r.status == 200
-        elif service == "fe":
-            r = urllib.request.urlopen("http://127.0.0.1:5173", timeout=3)
-            return r.status == 200
+            j = json.loads(body)
+            return bool(j.get("version") or j.get("status"))
+        return 'id="app"' in body and "<script" in body
     except Exception:
-        pass
-    return False
+        return False
 
 
 def _get_port_owner(port: str) -> int | None:
@@ -94,12 +110,69 @@ def _get_process_name(pid: int) -> str:
 
 
 def _check_process_alive(pid: int) -> bool:
-    """检查指定 PID 的进程是否存活"""
+    """检查指定 PID 的进程是否存活。用 tasklist 而非 os.kill(pid, 0)，
+    因为 os.kill 在 Windows 上行为不可靠（signal 0 可能被误处理）。
+    """
     try:
-        os.kill(pid, 0)
-        return True
-    except OSError:
+        result = subprocess.run(
+            ["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"],
+            capture_output=True, text=True, timeout=5,
+        )
+        return bool(result.stdout.strip()) and "No tasks" not in result.stdout
+    except Exception:
         return False
+
+
+def _kill_process(pid: int, force: bool = False) -> bool:
+    """杀掉指定 PID 的进程。返回是否成功终止。
+    force=False 先温和杀，失败再强杀；force=True 直接强杀。
+    """
+    if not _check_process_alive(pid):
+        return True
+    try:
+        # 温和杀或强杀
+        cmd = ["taskkill"]
+        if force:
+            cmd.append("/F")
+        cmd.extend(["/PID", str(pid)])
+        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+        time.sleep(1)
+        if not _check_process_alive(pid):
+            return True
+        # 温和杀失败 → 强杀
+        if not force:
+            subprocess.run(
+                ["taskkill", "/F", "/PID", str(pid)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5,
+            )
+            time.sleep(1)
+            return not _check_process_alive(pid)
+        return False
+    except Exception:
+        return False
+
+
+def _find_other_supervisors() -> list[int]:
+    """扫描进程列表，查找其他正在运行的 supervisor.py 进程。
+    返回 PID 列表（不含自己）。
+    """
+    my_pid = os.getpid()
+    pids: list[int] = []
+    try:
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-Command",
+             "Get-CimInstance Win32_Process -Filter \"Name='python.exe' OR Name='pythonw.exe'\" | "
+             f"Where-Object {{ $_.CommandLine -match 'supervisor' -and $_.ProcessId -ne {my_pid} }} | "
+             "Select-Object -ExpandProperty ProcessId"],
+            capture_output=True, text=True, timeout=10,
+        )
+        for line in result.stdout.splitlines():
+            line = line.strip()
+            if line.isdigit():
+                pids.append(int(line))
+    except Exception:
+        pass
+    return pids
 
 
 def _diagnose_service(service: str, managed_pid: int | None) -> str:
@@ -216,28 +289,11 @@ def is_in_cooldown(svc: dict) -> bool:
     return (datetime.now(timezone.utc) - last).total_seconds() < COOLDOWN_SEC
 
 
-# ── 熔断 ──
-
-def is_circuit_open(svc: dict) -> bool:
-    if svc["consecutive_failures"] < CIRCUIT_FAIL_THRESHOLD:
-        return False
-    last_fail = svc.get("last_failure_ts")
-    if last_fail:
-        elapsed_min = (datetime.now(timezone.utc) - datetime.fromisoformat(last_fail)).total_seconds() / 60
-        if elapsed_min > CIRCUIT_WINDOW_MIN:
-            svc["consecutive_failures"] = 0
-            svc["last_failure_ts"] = None
-            return False
-    return True
-
-
 # ── 重启 ──
 
-def restart_service(service: str) -> tuple[bool, str]:
-    """重启服务。返回 (成功, 错误摘要)。"""
+def _stop_via_start_ps1(service: str) -> list[str]:
+    """通过 start.ps1 stop 停止服务。返回诊断信息列表。"""
     diag: list[str] = []
-
-    print(f"  [RESTART] {service} -- stopping...")
     r = subprocess.run(
         ["powershell", "-NoProfile", "-File", str(START_PS1), "stop"],
         capture_output=True, text=True, timeout=STOP_TIMEOUT,
@@ -246,6 +302,76 @@ def restart_service(service: str) -> tuple[bool, str]:
         stop_err = r.stderr.strip()[:200] if r.stderr else "unknown"
         diag.append(f"stop exit={r.returncode}: {stop_err}")
     print(f"    stop exit={r.returncode}")
+    return diag
+
+
+def _start_fe() -> tuple[subprocess.Popen | None, str, str]:
+    """直接启动 Vite 前端，不经过 start.ps1。
+    返回 (进程对象, 日志路径, 错误摘要)。
+    """
+    import shutil
+
+    LOG_DIR.mkdir(exist_ok=True)
+    fe_log = LOG_DIR / "frontend.log"
+
+    # 定位 npx（Windows 上可能是 npx.cmd）
+    npx_path = shutil.which("npx") or shutil.which("npx.cmd")
+    if not npx_path:
+        return None, str(fe_log), "npx not found on PATH (Node.js installed?)"
+
+    log_fh = open(str(fe_log), "w", encoding="utf-8")
+    log_fh.write(f"=== FE started by supervisor at {datetime.now().isoformat()} ===\n")
+    log_fh.write(f"    npx: {npx_path}\n")
+    log_fh.flush()
+
+    try:
+        proc = subprocess.Popen(
+            [npx_path, "vite", "--host", "127.0.0.1", "--port", "5173"],
+            cwd=str(FE_DIR),
+            stdout=log_fh,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+        print(f"    vite launched (PID={proc.pid}), log: {fe_log}")
+        return proc, str(fe_log), ""
+    except Exception as e:
+        log_fh.write(f"[FATAL] {e}\n")
+        log_fh.close()
+        return None, str(fe_log), str(e)
+
+
+def _read_log_tail(log_path: str, lines: int = 20) -> str:
+    """读取日志文件尾部 N 行。"""
+    try:
+        p = Path(log_path)
+        if not p.exists():
+            return "(log file not found)"
+        content = p.read_text(encoding="utf-8", errors="replace")
+        all_lines = content.splitlines()
+        return "\n".join(all_lines[-lines:]) if all_lines else "(empty)"
+    except Exception:
+        return "(cannot read log)"
+
+
+def _record_pid(service: str):
+    """健康检查通过后记录托管 PID。"""
+    port = "8765" if service == "be" else "5173"
+    detected_pid = _get_port_owner(port)
+    if detected_pid:
+        _managed_pids[service] = detected_pid
+        pname = _get_process_name(detected_pid)
+        print(f"    [PID] {service} managed PID={detected_pid} ({pname})")
+    else:
+        print(f"    [WARN] {service} healthy but cannot detect PID on port {port}")
+        _managed_pids.pop(service, None)
+
+
+def restart_service(service: str) -> tuple[bool, str]:
+    """重启服务。FE 用直接 subprocess 启动 vite，BE 走 start.ps1。"""
+    diag = []
+
+    print(f"  [RESTART] {service} -- stopping...")
+    diag.extend(_stop_via_start_ps1(service))
 
     # 等待端口释放
     deadline = time.time() + STOP_TIMEOUT
@@ -257,39 +383,70 @@ def restart_service(service: str) -> tuple[bool, str]:
         diag.append(f"port still occupied after {STOP_TIMEOUT}s stop timeout")
 
     print(f"  [RESTART] {service} -- starting...")
-    r = subprocess.run(
-        ["powershell", "-NoProfile", "-File", str(START_PS1), service],
-        capture_output=True, text=True, timeout=60,
-    )
-    exit_detail = ""
-    if r.returncode != 0:
-        stderr_tail = r.stderr.strip()[-300:] if r.stderr else ""
-        stdout_tail = r.stdout.strip()[-200:] if r.stdout else ""
-        exit_detail = f"start exit={r.returncode}"
-        if stderr_tail:
-            exit_detail += f"\n    stderr: {stderr_tail}"
-            diag.append(f"start stderr: {stderr_tail}")
-        if stdout_tail:
-            diag.append(f"start stdout last: {stdout_tail}")
-    print(f"    start exit={r.returncode}")
 
+    exit_detail = ""
+    fe_proc = None
+    fe_log_path = ""
+
+    if service == "fe":
+        # ── FE: 直接启动 vite，不走 start.ps1 ──
+        fe_proc, fe_log_path, start_err = _start_fe()
+        if start_err:
+            diag.append(f"FE start error: {start_err}")
+            exit_detail = start_err
+        if fe_proc:
+            # 等待 3 秒检测立即崩溃
+            try:
+                fe_proc.wait(timeout=START_WATCH_SEC)
+                # vite 在 3 秒内退出 → 立即崩溃
+                rc = fe_proc.returncode
+                log_tail = _read_log_tail(fe_log_path)
+                exit_detail = f"vite crashed immediately (exit={rc})"
+                print(f"    vite exited immediately (code={rc})")
+                print(f"    --- fe log tail ---\n{log_tail}\n    --- end ---")
+                diag.append(f"vite exit={rc}")
+                diag.append(f"log tail: {log_tail[:500]}")
+                fe_proc = None
+            except subprocess.TimeoutExpired:
+                # vite 仍在运行 → 正常
+                print(f"    vite running (PID={fe_proc.pid})")
+    else:
+        # ── BE: 走 start.ps1 be ──
+        proc = subprocess.Popen(
+            ["powershell", "-NoProfile", "-File", str(START_PS1), service],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        try:
+            proc.wait(timeout=START_WATCH_SEC)
+            stdout, stderr = proc.communicate()
+            stderr_tail = stderr.strip()[-300:] if stderr else ""
+            stdout_tail = stdout.strip()[-200:] if stdout else ""
+            exit_detail = f"start exit={proc.returncode}"
+            if stderr_tail:
+                exit_detail += f"\n    stderr: {stderr_tail}"
+                diag.append(f"start stderr: {stderr_tail}")
+            if stdout_tail:
+                diag.append(f"start stdout last: {stdout_tail}")
+            print(f"    start exited immediately (code={proc.returncode})")
+        except subprocess.TimeoutExpired:
+            print(f"    start launched (PID={proc.pid}), process running")
+
+    # ── 健康检查 ──
     ok = wait_health(service, HEALTH_TIMEOUT)
+
     if ok:
         print(f"    [OK] {service} healthy")
-        # 记录启动后端口上的 PID
-        port = "8765" if service == "be" else "5173"
-        detected_pid = _get_port_owner(port)
-        if detected_pid:
-            _managed_pids[service] = detected_pid
-            pname = _get_process_name(detected_pid)
-            print(f"    [PID] {service} managed PID={detected_pid} ({pname})")
-        else:
-            print(f"    [WARN] {service} healthy but cannot detect PID on port {port}")
-            _managed_pids.pop(service, None)
+        _record_pid(service)
     else:
+        # 失败时输出 FE 日志尾部
+        if service == "fe" and fe_log_path:
+            log_tail = _read_log_tail(fe_log_path)
+            print(f"    --- fe log tail (after {HEALTH_TIMEOUT}s) ---\n{log_tail}\n    --- end ---")
+            diag.append(f"log tail: {log_tail[:500]}")
         diag_text = "\n".join(diag) if diag else f"{service} not responding after {HEALTH_TIMEOUT}s"
         print(f"    [FAIL] {service}: {diag_text}")
         _managed_pids.pop(service, None)
+
     return ok, exit_detail
 
 
@@ -347,64 +504,77 @@ def cleanup(last_offset: int) -> int:
 # ── 自动重启尝试 ──
 
 def _attempt_restart(svc: str, state: dict, reason: str = "auto") -> bool:
-    """尝试重启服务，带冷却期、熔断保护和指数退避重试。返回 True 表示成功或已跳过。"""
+    """尝试重启服务，单次尝试。冷却期内跳过。连续失败 N 次后熔断。"""
     svc_state = get_svc_state(state, svc)
     tag = f"[{svc.upper()}]"
 
-    if is_in_cooldown(svc_state):
-        print(f"    [SKIP] {svc} cooldown ({COOLDOWN_SEC}s)")
+    # 熔断状态：停止自动重启
+    if svc_state.get("status") == "circuit_open":
         return False
 
-    if is_circuit_open(svc_state):
-        n = svc_state["consecutive_failures"]
-        print(f"    [BLOCKED] {svc} circuit open ({n} fails)")
-        svc_state["status"] = "circuit_open"
+    if is_in_cooldown(svc_state):
+        print(f"  [SKIP] {svc} cooldown ({COOLDOWN_SEC}s)")
+        return False
+
+    # 检查外部干扰：端口被非托管进程占用则拒绝重启
+    port = "8765" if svc == "be" else "5173"
+    port_owner = _get_port_owner(port)
+    managed_pid = _managed_pids.get(svc)
+    if port_owner and managed_pid and port_owner != managed_pid:
+        owner_name = _get_process_name(port_owner)
+        print(
+            f"  [SECURITY] {svc} port {port} occupied by external PID={port_owner} ({owner_name}). "
+            f"Managed PID={managed_pid}. Refusing to restart — external interference detected."
+        )
+        svc_state["status"] = "interference"
+        svc_state["last_error"] = f"port taken by PID={port_owner} ({owner_name})"
         save_state(state)
         return False
 
     svc_state["status"] = "starting"
     save_state(state)
 
-    last_error = ""
-    for attempt in range(1, MAX_RETRIES + 1):
-        try:
-            ok, exit_detail = restart_service(svc)
-        except Exception as e:
-            ok = False
-            exit_detail = f"exception: {e}"
-            print(f"    [ERROR] restart attempt {attempt}/{MAX_RETRIES}: {e}")
+    try:
+        ok, exit_detail = restart_service(svc)
+    except Exception as e:
+        ok = False
+        exit_detail = f"exception: {e}"
+        print(f"  [ERROR] restart {svc}: {e}")
 
-        if ok:
-            svc_state["last_restart_ts"] = datetime.now(timezone.utc).isoformat()
-            svc_state["consecutive_failures"] = 0
-            svc_state["last_failure_ts"] = None
-            svc_state["status"] = "running"
-            svc_state["last_error"] = None
-            save_state(state)
-            return True
-
-        last_error = exit_detail
-        svc_state["last_error"] = last_error
+    if ok:
+        svc_state["last_restart_ts"] = datetime.now(timezone.utc).isoformat()
+        svc_state["consecutive_failures"] = 0
+        svc_state["last_failure_ts"] = None
+        svc_state["status"] = "running"
+        svc_state["last_error"] = None
         save_state(state)
+        return True
 
-        if attempt < MAX_RETRIES:
-            backoff = RETRY_BACKOFF_BASE * (2 ** (attempt - 1))
-            print(
-                f"{tag} [RETRY] attempt {attempt}/{MAX_RETRIES} failed, "
-                f"backoff {backoff}s -- {exit_detail[:120]}"
-            )
-            time.sleep(backoff)
-
-    # 全部重试失败
+    # 失败：累计计数 + 熔断判定
     svc_state["consecutive_failures"] += 1
     svc_state["last_failure_ts"] = datetime.now(timezone.utc).isoformat()
+    svc_state["last_error"] = exit_detail
+    failures = svc_state["consecutive_failures"]
+
+    if failures >= CIRCUIT_BREAKER_THRESHOLD:
+        svc_state["status"] = "circuit_open"
+        save_state(state)
+        print(f"{tag} {'!' * 40}")
+        print(f"{tag} [CIRCUIT-OPEN] {svc} failed {failures} times. Auto-restart SUSPENDED.")
+        print(f"{tag} [CIRCUIT-OPEN] Last error: {exit_detail[:200]}")
+        # 输出诊断日志
+        if svc == "fe":
+            log_tail = _read_log_tail(str(LOG_DIR / "frontend.log"))
+            print(f"{tag} [DIAG] fe log tail:\n{log_tail}")
+        print(f"{tag} [CIRCUIT-OPEN] Manual recovery: python bin/supervisor.py restart {svc}")
+        print(f"{tag} {'!' * 40}")
+        return False
+
     svc_state["status"] = "failed"
-    svc_state["last_error"] = last_error
     save_state(state)
     print(
-        f"{tag} [FATAL] All {MAX_RETRIES} retries exhausted. "
-        f"Failure: {svc_state['consecutive_failures']}/{CIRCUIT_FAIL_THRESHOLD}. "
-        f"Error: {last_error[:200]}"
+        f"{tag} [FAIL] restart failed ({failures}/{CIRCUIT_BREAKER_THRESHOLD}). "
+        f"Will retry. Error: {exit_detail[:200]}"
     )
     return False
 
@@ -412,9 +582,11 @@ def _attempt_restart(svc: str, state: dict, reason: str = "auto") -> bool:
 # ── 服务监控线程 ──
 
 def _monitor_service(svc: str):
-    """子线程：周期性检查服务健康，诊断故障原因并自动尝试恢复。"""
+    """子线程：周期性检查服务健康，诊断故障并自动尝试恢复。
+    熔断状态下停止自动重启，每 60s 告警一次。
+    """
     tag = f"[{svc.upper()}]"
-    consecutive_offline = 0  # 连续离线计数，避免每次循环都重试
+    circuit_quiet_cycles = 0
 
     while True:
         try:
@@ -425,12 +597,23 @@ def _monitor_service(svc: str):
                 s = read_state()
                 st = s.get(svc, {}).get("status", "?")
 
+            # ── 熔断状态：不刷屏，每 60s 告警一次 ──
+            if not alive and st == "circuit_open":
+                circuit_quiet_cycles += 1
+                if circuit_quiet_cycles >= CIRCUIT_ALERT_CYCLES:
+                    circuit_quiet_cycles = 0
+                    print(
+                        f"{tag} [CIRCUIT-OPEN] still offline. Auto-restart suspended. "
+                        f"Manual: python bin/supervisor.py restart {svc}"
+                    )
+                continue
+            circuit_quiet_cycles = 0
+
             ts = datetime.now().strftime("%H:%M:%S")
             label = "ONLINE" if alive else "OFFLINE"
             print(f"{tag} {ts} | {label} ({st})")
 
             if alive:
-                consecutive_offline = 0
                 if st != "running":
                     with _state_lock:
                         s = read_state()
@@ -440,41 +623,43 @@ def _monitor_service(svc: str):
                 continue
 
             # ── 离线处理 ──
-            consecutive_offline += 1
-
-            # 获取托管 PID
             managed_pid = _managed_pids.get(svc)
 
             # 诊断：为什么离线？
             _diagnose_service(svc, managed_pid)
 
-            # 每次离线都尝试恢复（不等待，_attempt_restart 有冷却期保护）
+            # 外部干扰检测：端口被非托管进程占用 → 跳过重启
+            port = "8765" if svc == "be" else "5173"
+            port_owner = _get_port_owner(port)
+            if port_owner and managed_pid and port_owner != managed_pid:
+                with _state_lock:
+                    s = read_state()
+                    svc_state = get_svc_state(s, svc)
+                    owner_name = _get_process_name(port_owner)
+                    svc_state["status"] = "interference"
+                    svc_state["last_error"] = f"port taken by PID={port_owner} ({owner_name})"
+                    save_state(s)
+                print(
+                    f"{tag} [SECURITY] External PID={port_owner} ({owner_name}) occupies port. "
+                    f"Managed PID={managed_pid}. Skipping restart."
+                )
+                continue
+
+            # 正常离线：更新状态并尝试恢复
             if st in ("running", "stopped", "failed", "unknown"):
                 with _state_lock:
                     s = read_state()
                     svc_state = get_svc_state(s, svc)
-                    if st == "running":
+                    if st in ("running",):
                         svc_state["status"] = "stopped"
-                        print(f"{tag} running -> stopped (unexpected)")
+                        print(f"{tag} {st} -> stopped (unexpected)")
                         save_state(s)
                     elif st == "unknown":
                         svc_state["status"] = "stopped"
                         save_state(s)
 
-                    print(f"{tag} offline, attempting restart (offline_count={consecutive_offline})...")
+                    print(f"{tag} offline, attempting restart...")
                     _attempt_restart(svc, s, reason="auto-recovery")
-
-            elif st == "circuit_open":
-                # 熔断状态：检查是否可以尝试重置（窗口期已过）
-                with _state_lock:
-                    s = read_state()
-                    svc_state = get_svc_state(s, svc)
-                    if not is_circuit_open(svc_state):
-                        print(f"{tag} [UNBLOCKED] circuit window expired, resetting...")
-                        svc_state["consecutive_failures"] = 0
-                        svc_state["last_failure_ts"] = None
-                        svc_state["status"] = "stopped"
-                        save_state(s)
 
         except KeyboardInterrupt:
             break
@@ -485,7 +670,8 @@ def _monitor_service(svc: str):
 # ── 主循环 ──
 
 def main():
-    reset = "--reset" in sys.argv
+    # 无参默认走 --reset（杀旧实例 + 清状态），避免残留旧 supervisor
+    reset = len(sys.argv) <= 1 or "--reset" in sys.argv
     print("=" * 40)
     print(" ShuXia Process Supervisor (Python)")
     print("=" * 40)
@@ -493,51 +679,53 @@ def main():
     print(f"  Root:     {ROOT}")
     print(f"  Poll:     {POLL_INTERVAL}s")
     print(f"  Cooldown: {COOLDOWN_SEC}s")
-    print(f"  Circuit:  {CIRCUIT_FAIL_THRESHOLD} fails / {CIRCUIT_WINDOW_MIN}min")
+    print(f"  Protection: interference detection + PID tracking")
     print("=" * 40)
 
     if not START_PS1.exists():
         print(f"[FATAL] start.ps1 not found at {START_PS1}")
         sys.exit(1)
 
-    # ── PID 文件锁：防止多实例 ──
+    # ── 实例锁：PID 文件 + 进程扫描双重检查 ──
+    # 1. 读 PID 文件
+    old_pid_from_file: int | None = None
     if PID_FILE.exists():
         try:
-            old_pid = int(PID_FILE.read_text(encoding="utf-8").strip())
-            if old_pid == os.getpid():
-                pass
-            else:
-                try:
-                    os.kill(old_pid, 0)
-                    if reset:
-                        print(f"[KILL] Stopping old supervisor (PID={old_pid})...")
-                        try:
-                            subprocess.run(
-                                ["taskkill", "/PID", str(old_pid)],
-                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                timeout=5,
-                            )
-                            time.sleep(1)
-                            try:
-                                os.kill(old_pid, 0)
-                                subprocess.run(
-                                    ["taskkill", "/F", "/PID", str(old_pid)],
-                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                    timeout=5,
-                                )
-                                print(f"[KILL] Force killed PID={old_pid}")
-                            except OSError:
-                                print(f"[KILL] PID={old_pid} terminated")
-                        except Exception as e:
-                            print(f"[KILL] Failed: {e}")
-                    else:
-                        print(f"[FATAL] Another supervisor is already running (PID={old_pid}).")
-                        print(f"        Use --reset to auto-kill, or delete {PID_FILE} if stale.")
-                        sys.exit(1)
-                except OSError:
-                    print(f"[WARN] Stale PID file found (PID={old_pid} is dead), overwriting.")
+            old_pid_from_file = int(PID_FILE.read_text(encoding="utf-8").strip())
+            if old_pid_from_file == os.getpid():
+                old_pid_from_file = None
         except (ValueError, FileNotFoundError):
-            pass
+            old_pid_from_file = None
+
+    # 2. 扫描进程列表兜底（PID 文件丢失/损坏时仍能检测）
+    scanned_pids = _find_other_supervisors()
+
+    # 3. 合并：PID 文件记录的 + 扫描到的
+    all_old_pids: set[int] = set(scanned_pids)
+    if old_pid_from_file and _check_process_alive(old_pid_from_file):
+        all_old_pids.add(old_pid_from_file)
+
+    if all_old_pids:
+        pid_list = sorted(all_old_pids)
+        if reset:
+            print(f"[KILL] Found {len(pid_list)} old supervisor(s): {pid_list}")
+            failed_kills: list[int] = []
+            for pid in pid_list:
+                print(f"[KILL] Stopping supervisor PID={pid}...")
+                if _kill_process(pid):
+                    print(f"[KILL] PID={pid} terminated")
+                else:
+                    print(f"[KILL] FAILED to kill PID={pid}")
+                    failed_kills.append(pid)
+            if failed_kills:
+                print(f"[FATAL] Could not kill: {failed_kills}. Refusing to start.")
+                sys.exit(1)
+            time.sleep(1)
+        else:
+            print(f"[FATAL] Another supervisor is already running: PIDs={pid_list}")
+            print(f"        Use --reset to auto-kill, or delete {PID_FILE} if stale.")
+            sys.exit(1)
+
     PID_FILE.write_text(str(os.getpid()), encoding="utf-8")
     print(f"[LOCK] PID file: {PID_FILE} ({os.getpid()})")
 
@@ -642,7 +830,20 @@ def main():
 
 
 def cmd_restart(service: str, reason: str = ""):
-    """直接重启服务并显示输出（不走消息队列）。service 可以是 be/fe/all。"""
+    """直接重启服务并显示输出（不走消息队列）。service 可以是 be/fe/all。
+    手动 restart 会清除熔断状态。
+    """
+    # 清除熔断状态，让用户能手动恢复
+    state = read_state()
+    svcs_to_clear = ("be", "fe") if service == "all" else (service,)
+    for svc in svcs_to_clear:
+        svc_state = get_svc_state(state, svc)
+        if svc_state.get("status") == "circuit_open":
+            print(f"[CLEAR] {svc} circuit_open -> cleared (manual restart)")
+        svc_state["consecutive_failures"] = 0
+        svc_state["status"] = "starting"
+    save_state(state)
+
     if service == "all":
         for svc in ("be", "fe"):
             _restart_one(svc, reason)
@@ -654,7 +855,7 @@ def cmd_restart(service: str, reason: str = ""):
 
 
 def _restart_one(service: str, reason: str = ""):
-    """重启单个服务"""
+    """重启单个服务。FE 走直接启动，BE 走 start.ps1。"""
     safe_reason = reason.encode("ascii", "replace").decode("ascii") if reason else "manual"
     print(f"[RESTART] {service} -- {safe_reason}")
     print("=" * 40)
@@ -665,6 +866,27 @@ def _restart_one(service: str, reason: str = ""):
             ["powershell", "-NoProfile", "-File", str(START_PS1), "stop"],
             timeout=STOP_TIMEOUT,
         )
+
+    if service == "fe":
+        print(f"[START] launching vite directly...")
+        fe_proc, fe_log_path, start_err = _start_fe()
+        if start_err:
+            print(f"[ERROR] {start_err}")
+            return
+        if fe_proc:
+            try:
+                fe_proc.wait(timeout=START_WATCH_SEC)
+                log_tail = _read_log_tail(fe_log_path)
+                print(f"[FAIL] vite crashed (exit={fe_proc.returncode})")
+                print(f"--- log tail ---\n{log_tail}\n--- end ---")
+            except subprocess.TimeoutExpired:
+                if wait_health(service, HEALTH_TIMEOUT):
+                    print(f"[OK] FE healthy on :5173")
+                else:
+                    log_tail = _read_log_tail(fe_log_path)
+                    print(f"[FAIL] FE not responding after {HEALTH_TIMEOUT}s")
+                    print(f"--- log tail ---\n{log_tail}\n--- end ---")
+        return
 
     print(f"[START] launching {service}...")
     r = subprocess.run(

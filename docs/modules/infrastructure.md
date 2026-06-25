@@ -47,6 +47,14 @@
 | character_arcs | 同上 | ⚠️ v0.6 |
 | character_trails | 同上 | ⚠️ v0.6 |
 | chat_logs | 同上 | ⚠️ v0.6 |
+| agents | 同上 | ✅ v0.4 |
+| skills | 同上 | ✅ v0.4 |
+| rules | 同上 | ✅ v0.4 |
+| agent_skills | 同上 | ✅ v0.4 |
+| agent_rules | 同上 | ✅ v0.4 |
+| agent_tools | 同上 | ✅ v0.4 |
+| task_templates | 同上 | ✅ v0.4 |
+| task_history | 同上 | ✅ v0.4 |
 
 ## AI 服务接入架构
 
@@ -103,4 +111,5 @@
 
 | 日期 | 版本 | 变更 |
 |------|------|------|
+| 2026-06-25 | v0.7 | 04-22 工作台整合：新增 agents/skills/rules/agent_skills/agent_rules/task_templates/task_history 数据表 |
 | 2026-06-23 | v0.6 | 初始创建：从 SDD 缺口扫描补全基础设施层模块文档 |

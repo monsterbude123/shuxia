@@ -28,8 +28,8 @@
             </div>
             <n-text depth="3" class="sm-desc">{{ skill.description || '无描述' }}</n-text>
             <n-text v-if="skill.variables.length > 0" depth="3" class="sm-vars">
-              变量：{{ skill.variables.map(v => `{{${v.name}}}`).join(', ') }}
-            </n-text>
+                变量：{{ formatVars(skill.variables) }}
+              </n-text>
           </div>
           <div class="sm-actions">
             <n-switch :value="skill.enabled" size="small" @update:value="(v: boolean) => onToggle(skill, v)" />
@@ -65,7 +65,7 @@
             :autosize="{ minRows: 4, maxRows: 10 }"
           />
           <n-text depth="3" style="font-size:11px; margin-top:4px">
-            变量用 {{'{{'}}变量名{{'}}'}} 格式，预览时可填入变量值查看渲染结果
+            变量用双花括号 变量名 格式，预览时可填入变量值查看渲染结果
           </n-text>
         </n-form-item>
         <n-form-item label="启用">
@@ -134,6 +134,10 @@ async function loadSkills() {
     skills.value = data.skills
   } catch { /* 全局拦截器已处理 */ }
   finally { loading.value = false }
+}
+
+function formatVars(variables: { name: string }[]): string {
+  return variables.map(v => '\u007B\u007B' + v.name + '\u007D\u007D').join(', ')
 }
 
 onMounted(loadSkills)

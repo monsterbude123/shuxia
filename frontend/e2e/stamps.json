@@ -1,9 +1,9 @@
 {
   "home": {
-    "total": 1,
-    "passed": 1,
+    "total": 20,
+    "passed": 20,
     "failed": 0,
-    "timestamp": "2026-06-24T08:00:05.495Z",
+    "timestamp": "2026-06-25T18:38:50.515Z",
     "screenshotsDir": "debug/screenshots/home"
   },
   "design": {
@@ -56,52 +56,52 @@
     "screenshotsDir": "debug/screenshots/infra"
   },
   "workbench": {
-    "total": 20,
-    "passed": 20,
+    "total": 11,
+    "passed": 11,
     "failed": 0,
-    "timestamp": "2026-06-25T03:52:07.147Z",
+    "timestamp": "2026-06-25T18:20:55.704Z",
     "screenshotsDir": "debug/screenshots/workbench"
   },
   "workbench-unified": {
-    "total": 21,
-    "passed": 21,
+    "total": 14,
+    "passed": 14,
     "failed": 0,
-    "timestamp": "2026-06-25T04:20:43.157Z",
+    "timestamp": "2026-06-25T18:21:37.518Z",
     "screenshotsDir": "debug/screenshots/workbench-unified"
   },
   "pipeline-sse": {
-    "total": 2,
-    "passed": 2,
+    "total": 9,
+    "passed": 9,
     "failed": 0,
-    "timestamp": "2026-06-25T04:25:06.661Z",
+    "timestamp": "2026-06-25T11:06:47.506Z",
     "screenshotsDir": "debug/screenshots/pipeline-sse"
   },
   "task-orchestration": {
     "total": 10,
     "passed": 10,
     "failed": 0,
-    "timestamp": "2026-06-25T04:30:29.598Z",
+    "timestamp": "2026-06-25T11:07:49.188Z",
     "screenshotsDir": "debug/screenshots/task-orchestration"
   },
   "inline-diff": {
     "total": 9,
     "passed": 9,
     "failed": 0,
-    "timestamp": "2026-06-25T05:08:04.395Z",
+    "timestamp": "2026-06-25T11:05:59.238Z",
     "screenshotsDir": "debug/screenshots/inline-diff"
   },
   "context-inspector": {
     "total": 11,
     "passed": 11,
     "failed": 0,
-    "timestamp": "2026-06-25T04:32:03.772Z",
+    "timestamp": "2026-06-25T11:04:00.262Z",
     "screenshotsDir": "debug/screenshots/context-inspector"
   },
   "filetree-operations": {
     "total": 12,
     "passed": 12,
     "failed": 0,
-    "timestamp": "2026-06-25T05:05:59.813Z",
+    "timestamp": "2026-06-25T11:05:26.462Z",
     "screenshotsDir": "debug/screenshots/filetree-operations"
   },
   "index-panel": {

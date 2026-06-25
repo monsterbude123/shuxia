@@ -355,3 +355,14 @@ class FileNodeUpdateRequest(BaseModel):
 class FileMoveRequest(BaseModel):
     """BE-FILE-03: 文件移动请求"""
     parent_id: str | None = Field(None, description="新父节点 ID（None = 移到根节点）")
+
+
+# ============================================================================
+# v0.4: Unified Orchestrator — 统一指令执行
+# ============================================================================
+
+class ExecuteInstructionRequest(BaseModel):
+    """统一指令执行请求"""
+    instruction: str = Field(..., description="用户自然语言指令")
+    mode: str = Field("auto", description="执行模式: auto | chapter | task")
+    model: str | None = Field(None, description="LLM 模型名（可选）")

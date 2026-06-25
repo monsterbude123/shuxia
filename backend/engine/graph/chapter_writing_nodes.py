@@ -46,6 +46,31 @@ async def _db_fetchall(sql: str, params: tuple = ()) -> list[dict]:
         return [dict(r) for r in rows]
 
 
+async def _load_skill_prompt(agent_name: str) -> str | None:
+    """从 skills 表加载 Agent 关联的自定义 prompt_template
+
+    优先级：agent_skills → skills.prompt_template。
+    未找到时返回 None（调用方 fallback 到硬编码 prompt）。
+    """
+    async with get_db() as db:
+        rows = await db.execute_fetchall(
+            """SELECT s.prompt_template
+               FROM agents a
+               JOIN agent_skills ags ON a.id = ags.agent_id
+               JOIN skills s ON ags.skill_id = s.id
+               WHERE a.name = ? AND s.enabled = 1
+               ORDER BY ags.sort_order ASC
+               LIMIT 1""",
+            (agent_name,),
+        )
+        if rows:
+            d = dict(rows[0])
+            tpl = d.get("prompt_template", "")
+            if tpl and tpl.strip():
+                return tpl.strip()
+    return None
+
+
 def _parse_json(response, fallback: dict | list) -> dict | list:
     """安全解析 LLM JSON 响应"""
     if isinstance(response, dict):
@@ -190,6 +215,9 @@ _MOCK_VOICE = {
 
 async def voice_node(state: WriterState) -> dict:
     """文风分析师 — 确定本章叙事风格基准"""
+    custom_prompt = await _load_skill_prompt("文风分析师")
+    system_prompt = custom_prompt if custom_prompt else _VOICE_SYSTEM
+
     context = state.get("context_layers") or {}
     user_msg = f"""场景：{state['scene_description']}
 角色：{state.get('characters_in_scene', [])}
@@ -197,7 +225,7 @@ async def voice_node(state: WriterState) -> dict:
 
 请分析本章文风基准。"""
 
-    response = await chat(_VOICE_SYSTEM, user_msg, mock_key="voice",
+    response = await chat(system_prompt, user_msg, mock_key="voice",
                           temperature=0.5, max_tokens=512)
     voice = _parse_json(response, _MOCK_VOICE)
     return {"voice_profile": voice}
@@ -245,6 +273,9 @@ _MOCK_BEATS = {
 
 async def beat_node(state: WriterState) -> dict:
     """节拍规划师 — 设计本章节拍序列"""
+    custom_prompt = await _load_skill_prompt("节拍规划师")
+    system_prompt = custom_prompt if custom_prompt else _BEAT_SYSTEM
+
     context = state.get("context_layers") or {}
 
     user_msg = f"""章号：{state['chapter_number']}
@@ -255,7 +286,7 @@ async def beat_node(state: WriterState) -> dict:
 
 请设计本章节拍。"""
 
-    response = await chat(_BEAT_SYSTEM, user_msg, mock_key="beat",
+    response = await chat(system_prompt, user_msg, mock_key="beat",
                           temperature=0.7, max_tokens=1024)
     beat_plan = _parse_json(response, _MOCK_BEATS)
     return {"beat_plan": beat_plan}
@@ -329,6 +360,9 @@ _MOCK_PROSE = """# 第{chapter_number}章
 
 async def prose_node(state: WriterState) -> dict:
     """正文生成器 — LLM 生成本章正文"""
+    custom_prompt = await _load_skill_prompt("正文生成器")
+    base_system = custom_prompt if custom_prompt else _PROSE_SYSTEM
+
     context = state.get("context_layers") or {}
     beat_plan = state.get("beat_plan") or {}
     voice = state.get("voice_profile") or {}
@@ -354,7 +388,7 @@ async def prose_node(state: WriterState) -> dict:
 请生成本章正文。"""
 
     response = await chat(
-        _PROSE_SYSTEM + "\n\n" + full_context,
+        base_system + "\n\n" + full_context,
         user_msg,
         mock_key="prose",
         temperature=0.8,
@@ -431,10 +465,13 @@ _MOCK_REVIEW_FAIL = {
 
 async def review_node(state: WriterState) -> dict:
     """审查员 — 六维质量评估"""
+    custom_prompt = await _load_skill_prompt("审查员")
+    system_prompt = custom_prompt if custom_prompt else _REVIEW_SYSTEM
+
     draft = state.get("draft") or ""
     revision_count = state.get("revision_count", 0)
 
-    # ponytail: Mock 前 2 轮通过(验证正常流程)，第 3 轮失败(验证修正循环) | 触发: 接入真实 LLM 后移除 | 2026-06-24
+    # ── Mock 模式：根据轮次模拟通过/失败 ──
     if is_mock():
         if revision_count < 2:
             review_result = _MOCK_REVIEW_PASS
@@ -459,7 +496,7 @@ async def review_node(state: WriterState) -> dict:
 请审查。"""
 
     response = await chat(
-        _REVIEW_SYSTEM, user_msg,
+        system_prompt, user_msg,
         mock_key="review",
         temperature=0.3, max_tokens=1024,
     )

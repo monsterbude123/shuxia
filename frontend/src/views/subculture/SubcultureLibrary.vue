@@ -43,9 +43,14 @@
               <n-space :size="4">
                 <n-tag v-for="tag in item.tags" :key="tag" size="tiny" :bordered="false" type="info">{{ tag }}</n-tag>
               </n-space>
-              <n-button text size="tiny" type="error" @click.stop="onRemove(item.id)">
-                <template #icon><n-icon :size="14"><Trash2 /></n-icon></template>
-              </n-button>
+              <n-popconfirm @positive-click="onRemove(item.id)">
+                <template #trigger>
+                  <n-button text size="tiny" type="error" @click.stop>
+                    <template #icon><n-icon :size="14"><Trash2 /></n-icon></template>
+                  </n-button>
+                </template>
+                确定删除此条目？此操作不可撤销。
+              </n-popconfirm>
             </div>
           </div>
         </n-tab-pane>
@@ -59,7 +64,7 @@
           <n-select v-model:value="editorForm.type" :options="typeOptions" />
         </n-form-item>
         <n-form-item label="名称" required>
-          <n-input v-model:value="editorForm.name" placeholder="条目名称" />
+          <n-input v-model:value="editorForm.name" placeholder="条目名称（最多 32 字符）" :maxlength="32" show-count />
         </n-form-item>
         <n-form-item label="内容条目 (entries)">
           <div v-for="(entry, ei) in editorForm.entries" :key="ei" class="entry-edit-row">
@@ -133,19 +138,22 @@
       </template>
 
       <template #footer>
-        <n-space justify="space-between">
-          <n-button v-if="importStep === 1" @click="importStep = 0">返回选包</n-button>
-          <n-space>
-            <n-button @click="importModalOpen = false">取消</n-button>
-            <n-button v-if="importStep === 0" type="primary" :disabled="!selectedPackageId" @click="doExtract" :loading="extracting">
-              预览提取结果
-            </n-button>
-            <n-button v-if="importStep === 1" type="primary" @click="confirmImport" :loading="importing">
-              <template #icon><n-icon :size="14"><Check /></n-icon></template>
-              确认导入 ({{ extractedItems.length }} 条)
-            </n-button>
+        <div class="import-footer">
+          <n-space justify="space-between" align="center">
+            <n-button v-if="importStep === 1" @click="importStep = 0">返回选包</n-button>
+            <n-space>
+              <n-button @click="importModalOpen = false">取消</n-button>
+              <n-button v-if="importStep === 0" type="primary" :disabled="!selectedPackageId" @click="doExtract" :loading="extracting">
+                预览提取结果
+              </n-button>
+              <n-button v-if="importStep === 1" type="primary" @click="confirmImport" :loading="importing">
+                <template #icon><n-icon :size="14"><Check /></n-icon></template>
+                确认导入 ({{ extractedItems.length }} 条)
+              </n-button>
+            </n-space>
           </n-space>
-        </n-space>
+          <n-text v-if="importStep === 0 && !selectedPackageId" depth="3" class="pkg-hint">请先选择亚文化包</n-text>
+        </div>
       </template>
     </n-modal>
   </div>
@@ -350,7 +358,7 @@ async function confirmImport() {
   margin-bottom: 4px;
 }
 .head-left h2 { margin: 0 0 4px; font-family: var(--shuxia-font-heading); font-size: 24px; }
-.tab-head { display: flex; align-items: center; justify-content: space-between; margin: 8px 0 12px; }
+.tab-head { display: flex; align-items: center; justify-content: space-between; margin: var(--shuxia-space-sm) 0 var(--shuxia-space-md); }
 .empty-hint { display: flex; justify-content: center; padding: 32px 0; }
 
 /* ── 条目列表 ── */
@@ -366,7 +374,7 @@ async function confirmImport() {
 }
 .entry-row:hover { background: var(--shuxia-bg-hover); }
 .entry-main { flex: 1; min-width: 0; }
-.entry-name { font-weight: 500; font-size: 13px; display: block; }
+.entry-name { font-weight: 500; font-size: 13px; display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .entry-entries { margin-top: 2px; }
 .entry-line { font-size: 12px; display: block; max-height: 1.5em; overflow: hidden; }
 
@@ -375,4 +383,8 @@ async function confirmImport() {
 
 /* ── 选包高亮 ── */
 :deep(.selected-pkg) { background: var(--shuxia-accent-soft); }
+
+/* F06 — 禁用按钮下方提示 */
+.import-footer { display: flex; flex-direction: column; gap: var(--shuxia-space-xs); }
+.pkg-hint { font-size: 12px; display: block; }
 </style>

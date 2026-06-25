@@ -114,8 +114,8 @@ interface PipelineNode {
   inputSummary: string
   outputSummary: string
   errorMessage: string
-  input?: Record<string, unknown>
-  output?: Record<string, unknown>
+  input?: Record<string, unknown> | null
+  output?: Record<string, unknown> | null
   traceback?: string
 }
 

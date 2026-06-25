@@ -78,13 +78,14 @@ export function useInlineAI() {
     currentDiff.value = null
     isEditing.value = false
 
-    // ponytail: mock LLM 延迟 + 模拟 diff 输出 | 触发条件: 接入 LLM API 后替换 | 添加日期: 2026-06-25
+    // ponytail: useInlineAI 未被 EditorView 使用（EditorView 已直连 inlineEditStream SSE）
+    // 保留此 composable 用于未来独立场景引用 | 触发条件: 需要独立 inline AI 时接入真实 API | 添加日期: 2026-06-25
     await delay(600)
 
     const diff: DiffSuggestion = {
       id: generateDiffId(),
       originalText: selectedText,
-      suggestedText: `【AI 润色后】${selectedText}`,
+      suggestedText: selectedText,
       instruction,
       agentId: agentId || null,
       agentName: agentId || '默认 Agent',

@@ -24,8 +24,9 @@ const router = createRouter({
     { path: '/writing/design/:novelId', name: 'plot-design', component: () => import('../views/writing/PlotDesign.vue') },
     { path: '/writing/chapter/:novelId', name: 'chapter-write', component: () => import('../views/writing/ChapterWrite.vue') },
 
-    // 写作模块 — IDE 工作台（动态路由）
-    { path: '/writing/:novelId', name: 'writing-workspace', component: () => import('../views/writing/WritingWorkspaceView.vue') },
+    // 写作模块 — 动态工作台（双模式）
+    { path: '/writing/:novelId/home', name: 'writing-home', component: () => import('../views/writing/WritingWorkspaceView.vue') },
+    { path: '/writing/:novelId', name: 'writing-workspace', component: () => import('../views/workbench/DynamicWorkbenchRouter.vue') },
     { path: '/writing/:novelId/volume/:n', name: 'volume-design', component: () => import('../views/writing/VolumeDesignView.vue') },
     { path: '/writing/:novelId/volume/:n/cast', name: 'cast-assign', component: () => import('../views/writing/CastAssignView.vue') },
     { path: '/writing/:novelId/trails', name: 'character-trails', component: () => import('../views/writing/CharacterTrailView.vue') },
@@ -36,11 +37,8 @@ const router = createRouter({
     { path: '/writing/:novelId/chapter/:chapterNum', name: 'chapter-read', component: () => import('../views/writing/ChapterRead.vue') },
     { path: '/writing/:novelId/audit', name: 'global-audit', component: () => import('../views/writing/GlobalAuditView.vue') },
 
-    // IDE 工作台 — Trae 布局 (v0.3)
-    { path: '/workbench-trae', name: 'workbench-trae', component: () => import('../layouts/WorkbenchLayoutTrae.vue') },
-
     // IDE 工作台 — 统一版 (v0.4, spec: ide-workbench-trae-unified)
-    { path: '/workbench-unified', name: 'workbench-unified', component: () => import('../layouts/WorkbenchLayoutUnified.vue') },
+    { path: '/workbench-unified', name: 'workbench-unified', component: () => import('../views/workbench/ExpertModeDirect.vue') },
 
     // IDE 工作台别名（用于开发调试）
     { path: '/workbench', redirect: '/writing/novels' },

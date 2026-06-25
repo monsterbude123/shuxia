@@ -1,5 +1,10 @@
 <template>
   <div class="ww-root">
+    <header class="ww-topbar">
+      <span class="ww-topbar-title">写作概览</span>
+      <div class="ww-topbar-spacer" />
+      <WorkbenchModeSwitch />
+    </header>
     <div class="ww-hero">
       <n-icon :size="48" color="var(--shuxia-accent)"><BookOpen /></n-icon>
       <n-text strong style="font-size:22px;margin-top:8px">{{ novelTitle || novelId?.slice(0,8) }}</n-text>
@@ -41,6 +46,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { BookOpen, Clapperboard, Users, MapPin, Target, FileText, GitBranch } from 'lucide-vue-next'
 import * as writingApi from '../../api/writing'
 import { useToast } from '../../composables/useToast'
+import WorkbenchModeSwitch from '@/components/layout/WorkbenchModeSwitch.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -55,7 +61,7 @@ const cards = computed(() => [
   { key:'cast', label:'角色管理', desc:'角色关系图、弧光编辑、分卷角色分配', icon:Users, color:'#10B981', route:'/writing/'+novelId.value+'/cast', tags:['关系图','弧光','分配'] },
   { key:'trails', label:'角色动线', desc:'追踪角色在各地图节点上的移动路径', icon:MapPin, color:'#EC4899', route:'/writing/'+novelId.value+'/trails', tags:['动线','追踪','地图'] },
   { key:'plan', label:'章节细化', desc:'8 维模板编辑器：场景、节拍、情感、节奏', icon:Target, color:'#8B5CF6', route:'/writing/'+novelId.value+'/chapter/1/plan', tags:['8维','节拍','情感','节奏'] },
-  { key:'write', label:'开始写作', desc:'章节正文写作 + AI 辅助生成 + 六维审查', icon:FileText, color:'#EF4444', route:'/writing/chapter/'+novelId.value, tags:['写作','审查','AI'] },
+  { key:'write', label:'开始写作', desc:'章节正文写作 + AI 辅助生成 + 六维审查', icon:FileText, color:'#EF4444', route:'/writing/'+novelId.value, tags:['写作','审查','AI'] },
 ])
 
 onMounted(async () => {
@@ -73,6 +79,26 @@ onMounted(async () => {
 
 <style scoped>
 .ww-root { height: 100%; overflow-y: auto; padding: var(--shuxia-space-xl); }
+.ww-topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 36px;
+  flex-shrink: 0;
+  margin: calc(var(--shuxia-space-xl) * -1) calc(var(--shuxia-space-xl) * -1) 0;
+  padding: 0 12px;
+  background: var(--shuxia-bg-code);
+  border-bottom: 1px solid var(--shuxia-border);
+}
+.ww-topbar-title {
+  font-family: var(--shuxia-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--shuxia-text-secondary);
+}
+.ww-topbar-spacer {
+  flex: 1;
+}
 .ww-hero { display: flex; flex-direction: column; align-items: center; padding: 40px 0 32px; }
 .ww-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; max-width: 1000px; margin: 0 auto; }
 .ww-card { cursor: pointer; transition: box-shadow 0.2s, transform 0.15s; }

@@ -222,6 +222,9 @@ const steps = [
 const currentStep = ref(0)
 const worldName = ref("")
 const exporting = ref(false)
+const exportedBlob = ref<Blob | null>(null)
+const exportedPackageId = ref<string | null>(null)
+const importing = ref(false)
 
 // ── Step 1: 宪法公理 ──
 const axioms = ref([

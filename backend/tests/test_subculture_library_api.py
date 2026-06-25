@@ -224,3 +224,112 @@ class TestSubcultureLibraryExtract:
         # 第二次不应再创建新条目
         assert count2 == 0
         assert count1 > 0
+
+    async def test_extract_library_writes_table_level_source_doc_file(self, client):
+        """D2: extract 后 subculture_library.source_doc_file = docs[0].file（表级）"""
+        from database import get_db
+
+        pkg_id = await _import_sample_package("SourceDocTablePkg")
+
+        resp = await client.post(
+            "/api/v1/subculture-library/extract",
+            json={"package_id": pkg_id},
+        )
+        assert resp.status_code == 200
+        assert resp.json()["created_count"] > 0
+
+        # 查询 documents 表，按 file 排序，每个分类的首文件
+        async with get_db() as db:
+            doc_rows = await db.execute_fetchall(
+                "SELECT file, category FROM documents WHERE package_id = ? ORDER BY file",
+                (pkg_id,),
+            )
+            # 按 category 分组取首文件
+            cat_first_file: dict[str, str] = {}
+            for row in doc_rows:
+                cat = row["category"] or "meta"
+                if cat not in cat_first_file:
+                    cat_first_file[cat] = row["file"]
+
+            # 查询库条目
+            lib_rows = await db.execute_fetchall(
+                "SELECT name, type, source_doc_file FROM subculture_library "
+                "WHERE source_package_id = ?",
+                (pkg_id,),
+            )
+
+        # 每个库条目的 source_doc_file 应等于该分类的首文件（ORDER BY file 后第一个）
+        # _import_sample_package 中每分类只 1 个文档，故 source_doc_file = 那个文档 file
+        assert len(lib_rows) > 0
+        for row in lib_rows:
+            # name 形如 "SourceDocTablePkg · physics"
+            cat = row["name"].split(" · ", 1)[1]
+            expected_file = cat_first_file.get(cat)
+            assert row["source_doc_file"] == expected_file, (
+                f"分类 {cat} 期望 source_doc_file={expected_file}, 实际={row['source_doc_file']}"
+            )
+
+    async def test_extract_library_writes_entry_level_source_doc_file(self, client):
+        """D2: extract 后 content.entries[].source_doc_file 各自等于对应 doc.file（entry 级）"""
+        import json
+        from database import get_db
+
+        pkg_id = await _import_sample_package("SourceDocEntryPkg")
+
+        resp = await client.post(
+            "/api/v1/subculture-library/extract",
+            json={"package_id": pkg_id},
+        )
+        assert resp.status_code == 200
+
+        # 查询库条目并解析 content JSON
+        async with get_db() as db:
+            lib_rows = await db.execute_fetchall(
+                "SELECT name, content FROM subculture_library WHERE source_package_id = ?",
+                (pkg_id,),
+            )
+
+        assert len(lib_rows) > 0
+        for row in lib_rows:
+            content = json.loads(row["content"])
+            assert "entries" in content
+            assert len(content["entries"]) > 0
+            # 每个 entry 必须含 source_doc_file 字段
+            for entry in content["entries"]:
+                assert "source_doc_file" in entry, (
+                    f"entry {entry.get('key')} 缺少 source_doc_file 字段"
+                )
+                assert entry["source_doc_file"], (
+                    f"entry {entry.get('key')} 的 source_doc_file 为空"
+                )
+
+    async def test_extract_library_preserves_legacy_fields(self, client):
+        """D2: extract 后 key/value/tags/examples 仍存在（兼容性）"""
+        import json
+        from database import get_db
+
+        pkg_id = await _import_sample_package("LegacyFieldsPkg")
+
+        resp = await client.post(
+            "/api/v1/subculture-library/extract",
+            json={"package_id": pkg_id},
+        )
+        assert resp.status_code == 200
+
+        async with get_db() as db:
+            lib_rows = await db.execute_fetchall(
+                "SELECT content FROM subculture_library WHERE source_package_id = ?",
+                (pkg_id,),
+            )
+
+        assert len(lib_rows) > 0
+        for row in lib_rows:
+            content = json.loads(row["content"])
+            for entry in content["entries"]:
+                # 旧字段必须保留
+                assert "key" in entry
+                assert "value" in entry
+                assert "tags" in entry
+                assert "examples" in entry
+                # 新字段也存在
+                assert "source_doc_file" in entry

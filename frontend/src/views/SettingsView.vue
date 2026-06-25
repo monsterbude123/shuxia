@@ -227,7 +227,7 @@
         <n-descriptions label-placement="left" :column="1" size="small" class="about-desc">
           <n-descriptions-item label="产品">
             <n-text strong>书侠 ShuXia</n-text>
-            <n-tag size="small" :bordered="false" type="info" style="margin-left:8px">v0.3.0</n-tag>
+            <n-tag size="small" :bordered="false" type="info" style="margin-left:8px">{{ appStore.versionLabel }}</n-tag>
           </n-descriptions-item>
           <n-descriptions-item label="前端">
             <n-text depth="2">Vue 3 + Naive UI + Pinia + TypeScript</n-text>
@@ -249,6 +249,7 @@ import { ref, reactive, onMounted, watch, computed } from 'vue'
 import { NIcon } from 'naive-ui'
 import { Palette, FolderOpen, Save, Info, Cpu, Globe, Target, Activity } from 'lucide-vue-next'
 import { useUIStore } from '../stores/ui'
+import { useAppStore } from '../stores/app'
 import api from '../api/client'
 import * as writingApi from '../api/writing'
 
@@ -268,6 +269,7 @@ interface AiTestResult {
 }
 
 const ui = useUIStore()
+const appStore = useAppStore()
 const dataDir = ref('')
 const saving = ref(false)
 const saveResult = ref<{ success: boolean; message: string } | null>(null)

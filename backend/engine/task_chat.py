@@ -132,12 +132,56 @@ async def _load_novel_context(
     return "\n\n".join(parts)
 
 
+async def _load_agent_rules(
+    agent_id: str,
+    novel_id: str | None,
+    db: aiosqlite.Connection,
+) -> list[str]:
+    """加载 Agent 关联的 Rules，按 scope + priority 排序
+
+    查询 agent_rules JOIN rules，返回格式化的规则文本列表。
+    scope 排序: global → project → file → inline，同 scope 内 priority 越低越前。
+    """
+    rows = await db.execute_fetchall(
+        """SELECT r.scope, r.priority, r.label, r.content
+           FROM agent_rules ar
+           JOIN rules r ON ar.rule_id = r.id
+           WHERE ar.agent_id = ?
+             AND r.enabled = 1
+             AND (r.novel_id IS NULL OR r.novel_id = ?)
+           ORDER BY
+             CASE r.scope
+               WHEN 'global' THEN 1
+               WHEN 'project' THEN 2
+               WHEN 'file' THEN 3
+               WHEN 'inline' THEN 4
+               ELSE 5
+             END,
+             r.priority ASC""",
+        (agent_id, novel_id or ""),
+    )
+    if not rows:
+        return []
+
+    rules: list[str] = []
+    scope_labels = {"global": "全局", "project": "项目", "file": "文件", "inline": "行内"}
+    for r in rows:
+        d = dict(r)
+        scope = scope_labels.get(d.get("scope", ""), d.get("scope", ""))
+        rules.append(f"### [{scope}] {d.get('label', '')}\n{d.get('content', '')}")
+    return rules
+
+
 def _build_system_prompt(
     agent: dict,
     skill: dict | None,
+    rules: list[str] | None = None,
 ) -> str:
-    """构建系统提示词 = Agent persona + Skill prompt_template"""
+    """构建系统提示词 = Agent persona + Rules + Skill prompt_template"""
     parts = [agent.get("persona", "")]
+
+    if rules:
+        parts.append("---\n## 适用规则\n" + "\n".join(rules))
 
     if skill:
         template = skill.get("prompt_template", "")
@@ -226,8 +270,11 @@ async def run_task_chat(
             # ── 3. 构建 Novel 上下文 ──
             novel_context = await _load_novel_context(novel_id, chapter_num, db)
 
-        # ── 4. 构建 Prompt ──
-        system_prompt = _build_system_prompt(agent, skill)
+            # ── 4. 加载 Agent Rules ──
+            rules = await _load_agent_rules(agent_id, novel_id, db)
+
+        # ── 5. 构建 Prompt ──
+        system_prompt = _build_system_prompt(agent, skill, rules)
 
         user_message_parts = [instruction]
         if novel_context:

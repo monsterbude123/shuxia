@@ -499,3 +499,149 @@ class TestTaskOrchestrationAPI:
         errors = [e for e in events if e.get("event") == "error"]
         assert len(errors) >= 1, f"应有 error 事件，实际: {events}"
 
+
+# ============================================================================
+# BE-FIX-03: UnifiedOrchestrator — POST /execute SSE
+# ============================================================================
+
+@pytest.mark.asyncio
+class TestUnifiedExecute:
+    """统一指令执行 API — POST /api/writing/{novel_id}/execute (SSE)"""
+
+    async def _ensure_novel(self, client):
+        """创建测试 Novel 并返回 novel_id"""
+        from subculture.services.import_service import import_from_folder
+        import tempfile
+        from pathlib import Path
+
+        md_dir = Path(tempfile.mkdtemp(prefix="execute_test_"))
+        (md_dir / "01_intro.md").write_text("# 测试\n\n灵压每米衰减1%。\n", encoding="utf-8")
+        pkg = await import_from_folder(str(md_dir), name="exec_test", version="0.1")
+        res = await client.post(
+            "/api/writing/novels",
+            json={"title": "ExecuteTest", "package_id": pkg.id},
+        )
+        data = res.json()
+        return data.get("novel_id") or data.get("id")
+
+    async def test_execute_auto_chapter_intent(self, client, monkeypatch):
+        """BE-FIX-03: auto 模式 + "写第3章" → chapter 路由，SSE 包含 started + complete"""
+        novel_id = await self._ensure_novel(client)
+
+        async def _mock_execute(*, novel_id, instruction, mode="auto", model=None, cancel_event=None):
+            yield f'data: {json.dumps({"event": "status_change", "task_id": "test-001", "status": "started", "mode": "chapter"})}\n\n'
+            yield f'data: {json.dumps({"event": "complete", "task_id": "test-001"})}\n\n'
+
+        import engine.orchestrator as orch
+        monkeypatch.setattr(orch, "execute_instruction", _mock_execute)
+
+        res = await client.post(
+            f"/api/writing/{novel_id}/execute",
+            json={"instruction": "写第3章", "mode": "auto"},
+        )
+        assert res.status_code == 200
+        assert "text/event-stream" in res.headers.get("content-type", "")
+
+        events = []
+        for line in res.text.split("\n"):
+            if line.startswith("data: "):
+                try:
+                    events.append(json.loads(line[6:]))
+                except json.JSONDecodeError:
+                    pass
+
+        assert len(events) >= 2, f"应有 started + complete 事件，实际: {events}"
+        assert events[0]["event"] == "status_change"
+        assert events[-1]["event"] == "complete"
+
+    async def test_execute_auto_task_intent(self, client, monkeypatch):
+        """BE-FIX-03: auto 模式 + "检查伏笔" → task 路由，SSE 包含 started + complete"""
+        novel_id = await self._ensure_novel(client)
+
+        async def _mock_execute(*, novel_id, instruction, mode="auto", model=None, cancel_event=None):
+            yield f'data: {json.dumps({"event": "status_change", "task_id": "test-002", "status": "started", "mode": "task"})}\n\n'
+            yield f'data: {json.dumps({"event": "complete", "task_id": "test-002"})}\n\n'
+
+        import engine.orchestrator as orch
+        monkeypatch.setattr(orch, "execute_instruction", _mock_execute)
+
+        res = await client.post(
+            f"/api/writing/{novel_id}/execute",
+            json={"instruction": "检查伏笔回收情况", "mode": "auto"},
+        )
+        assert res.status_code == 200
+        assert "text/event-stream" in res.headers.get("content-type", "")
+
+        events = []
+        for line in res.text.split("\n"):
+            if line.startswith("data: "):
+                try:
+                    events.append(json.loads(line[6:]))
+                except json.JSONDecodeError:
+                    pass
+
+        assert len(events) >= 2, f"应有 started + complete 事件，实际: {events}"
+
+    async def test_execute_force_chapter_mode(self, client, monkeypatch):
+        """BE-FIX-03: 显式 mode=chapter → chapter 路由"""
+        novel_id = await self._ensure_novel(client)
+
+        async def _mock_execute(*, novel_id, instruction, mode="auto", model=None, cancel_event=None):
+            yield f'data: {json.dumps({"event": "status_change", "task_id": "test-003", "status": "started", "mode": mode})}\n\n'
+            yield f'data: {json.dumps({"event": "complete", "task_id": "test-003"})}\n\n'
+
+        import engine.orchestrator as orch
+        monkeypatch.setattr(orch, "execute_instruction", _mock_execute)
+
+        res = await client.post(
+            f"/api/writing/{novel_id}/execute",
+            json={"instruction": "润色文风", "mode": "chapter"},
+        )
+        assert res.status_code == 200
+
+        events = []
+        for line in res.text.split("\n"):
+            if line.startswith("data: "):
+                try:
+                    events.append(json.loads(line[6:]))
+                except json.JSONDecodeError:
+                    pass
+
+        started = [e for e in events if e.get("event") == "status_change" and e.get("status") == "started"]
+        assert len(started) == 1
+        assert started[0]["mode"] == "chapter"
+
+    async def test_execute_novel_not_found(self, client):
+        """BE-FIX-03: novel 不存在应返回 404"""
+        res = await client.post(
+            "/api/writing/nonexistent-novel/execute",
+            json={"instruction": "写第1章", "mode": "auto"},
+        )
+        assert res.status_code == 404
+
+    async def test_execute_missing_instruction(self, client):
+        """BE-FIX-03: 缺少 instruction 字段应返回 422"""
+        novel_id = await self._ensure_novel(client)
+        res = await client.post(
+            f"/api/writing/{novel_id}/execute",
+            json={"mode": "auto"},
+        )
+        assert res.status_code == 422
+
+    async def test_execute_default_mode_auto(self, client, monkeypatch):
+        """BE-FIX-03: 不传 mode → 默认 auto"""
+        novel_id = await self._ensure_novel(client)
+
+        async def _mock_execute(*, novel_id, instruction, mode="auto", model=None, cancel_event=None):
+            yield f'data: {json.dumps({"event": "status_change", "task_id": "test-006", "status": "started", "mode": mode})}\n\n'
+            yield f'data: {json.dumps({"event": "complete", "task_id": "test-006"})}\n\n'
+
+        import engine.orchestrator as orch
+        monkeypatch.setattr(orch, "execute_instruction", _mock_execute)
+
+        res = await client.post(
+            f"/api/writing/{novel_id}/execute",
+            json={"instruction": "写第1章"},
+        )
+        assert res.status_code == 200
+

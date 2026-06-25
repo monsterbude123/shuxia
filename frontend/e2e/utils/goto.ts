@@ -22,8 +22,8 @@ function ensureDir(dir: string) {
   }
 }
 
-/** 构建截图保存路径 */
-function screenshotPath(module: string | undefined, fileName: string): string {
+/** 构建截图保存路径（确保目录存在） */
+export function screenshotPath(module: string | undefined, fileName: string): string {
   const dir = module ? path.join(SCREENSHOT_BASE, module) : SCREENSHOT_BASE
   ensureDir(dir)
   return path.join(dir, `${fileName}.png`)

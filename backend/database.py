@@ -28,6 +28,7 @@ async def init_db():
         # ── 迁移：chat_logs 旧 schema → 新 schema（v0.5+）──
         await _migrate_chat_logs(db)
         await _migrate_chapters_plan_data(db)
+        await _migrate_subculture_library_source_doc(db)
         await db.commit()
 
 
@@ -70,6 +71,22 @@ async def _migrate_chapters_plan_data(db):
         cols = {row[1] for row in await cursor.fetchall()}
         if "plan_data" not in cols:
             await db.execute("ALTER TABLE chapters ADD COLUMN plan_data TEXT NOT NULL DEFAULT '{}'")
+    except Exception:
+        pass
+
+
+async def _migrate_subculture_library_source_doc(db):
+    """为 subculture_library 添加 source_doc_file 列（D1）。
+
+    历史条目保持 NULL，不回填。spec L1-050 scenario 2 明确 NULL 容忍。
+    """
+    try:
+        cursor = await db.execute("PRAGMA table_info(subculture_library)")
+        cols = {row[1] for row in await cursor.fetchall()}
+        if "source_doc_file" not in cols:
+            await db.execute(
+                "ALTER TABLE subculture_library ADD COLUMN source_doc_file TEXT"
+            )
     except Exception:
         pass
 

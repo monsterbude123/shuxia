@@ -142,16 +142,17 @@ async def api_package_structure(package_id: str):
     }
 
 # ============================================================================
-# 重新解析：用 embedding API 重新分类所有文档
+# 重新解析：用 embedding API 重新分类所有文档 + 同步事务重建库（D3）
 # ============================================================================
 @router.post("/{package_id}/reparse")
 async def api_reparse_package(package_id: str):
-    """重新解析包内文档分类"""
+    """重新解析包内文档分类 + 同步重建库条目（D3 全删全建 + 事务）"""
     import aiosqlite, yaml
     from database import get_db, PACKAGES_DIR
     from subculture.services.import_service import _infer_category
     from subculture.services.chroma_store import add_documents
     from subculture.services.embedding_service import check_available
+    from subculture.services.library_sync_service import sync_library_on_reparse
 
     pkg = await svc_get_package(package_id)
     if not pkg:
@@ -170,14 +171,32 @@ async def api_reparse_package(package_id: str):
         doc_data.append((md_file.name, content, new_cat))
         doc_upserts.append((md_file.name, new_cat))
 
+    # ── D3 同步事务：UPDATE documents + DELETE library + extract_library_inner ──
+    updated_docs = 0
+    deleted_items = 0
+    created_items = 0
     async with get_db() as db:
-        for fname, cat in doc_upserts:
-            cursor = await db.execute(
-                "UPDATE documents SET category = ? WHERE package_id = ? AND file = ?",
-                (cat, package_id, fname))
-            if cursor.rowcount > 0:
-                reclassified += 1
-        await db.commit()
+        await db.execute("BEGIN")
+        try:
+            # 1. UPDATE documents.category（原逻辑）
+            for fname, cat in doc_upserts:
+                cursor = await db.execute(
+                    "UPDATE documents SET category = ? WHERE package_id = ? AND file = ?",
+                    (cat, package_id, fname))
+                if cursor.rowcount > 0:
+                    updated_docs += 1
+                    reclassified += 1
+
+            # 2. 删除该包 extract 产生的旧条目 + 重跑 extract（D3）
+            sync_result = await sync_library_on_reparse(db, package_id)
+            deleted_items = sync_result["deleted_items"]
+            created_items = sync_result["created_items"]
+
+            await db.execute("COMMIT")
+        except Exception as e:
+            await db.execute("ROLLBACK")
+            logger.error("reparse 同步事务失败，已回滚: %s", e)
+            raise HTTPException(status_code=500, detail="reparse 同步事务失败")
 
     if manifest_path.exists() and doc_data:
         with open(manifest_path, "r", encoding="utf-8") as f:
@@ -209,7 +228,16 @@ async def api_reparse_package(package_id: str):
         except Exception as e:
             logger.warning("reparse ChromaDB update failed: %s", e)
 
-    return {"success": True, "reclassified": reclassified, "total": len(doc_upserts)}
+    # 三计数响应（D3）：updated_docs/deleted_items/created_items
+    # 兼容旧前端：reclassified/total 保留
+    return {
+        "success": True,
+        "reclassified": reclassified,
+        "total": len(doc_upserts),
+        "updated_docs": updated_docs,
+        "deleted_items": deleted_items,
+        "created_items": created_items,
+    }
 
 
 # 引擎预览：将包文档映射到写作引擎消费结构

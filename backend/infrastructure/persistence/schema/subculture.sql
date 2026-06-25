@@ -81,9 +81,10 @@ CREATE TABLE IF NOT EXISTS subculture_library (
     id TEXT PRIMARY KEY,
     type TEXT NOT NULL CHECK(type IN ('terminology','meme','style','reference','preference')),
     name TEXT NOT NULL,
-    content TEXT NOT NULL,                     -- JSON {entries: [{key, value, tags, examples}]}
+    content TEXT NOT NULL,                     -- JSON {entries: [{key, value, tags, examples, source_doc_file}]}
     tags TEXT DEFAULT '[]',                    -- JSON array of tag strings
     source_package_id TEXT,                    -- 来源亚文化包（可为空）
+    source_doc_file TEXT,                      -- 表级源文档（首文件，D1）；历史条目 NULL
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (source_package_id) REFERENCES packages(id)

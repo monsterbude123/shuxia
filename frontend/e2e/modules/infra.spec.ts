@@ -1,6 +1,6 @@
 /**
- * @module infra — 基础设施 (设置/世界观构建器/管线/写作工作区)
- * views: SettingsView, WorldBuilderView, PipelineStatus, WritingWorkspaceView
+ * @module infra — 基础设施 (设置/规则/技能/世界观构建器/管线/写作工作区)
+ * views: SettingsView, RuleManager, SkillManager, WorldBuilderView, PipelineStatus, WritingWorkspaceView
  */
 import { test, expect } from '@playwright/test'
 import { statSync } from 'node:fs'
@@ -11,7 +11,7 @@ import { filterRoutes, filterButtons } from '../utils/module-helpers'
 import { saveStamp } from '../utils/stamp'
 
 const MODULE = 'infra'
-const VIEWS = ['SettingsView', 'WorldBuilderView', 'PipelineStatus', 'WritingWorkspaceView']
+const VIEWS = ['SettingsView', 'RuleManager', 'SkillManager', 'WorldBuilderView', 'PipelineStatus', 'WritingWorkspaceView']
 
 const manifest = loadManifest()
 const routes = filterRoutes(manifest, VIEWS)
@@ -48,6 +48,8 @@ for (let i = 0; i < routableButtons.length; i++) {
   test(`@interact #${idx} ${btn.label} (→ ${btn.route})`, async ({ page }) => {
     const targetRoute = fillRoute(btn.route!)
     const sourcePage = btn.file.includes('PipelineStatus') ? '/writing/pipeline'
+      : btn.file.includes('RuleManager') ? '/settings/rules'
+      : btn.file.includes('SkillManager') ? '/settings/skills'
       : btn.file.includes('SettingsView') ? '/settings'
       : btn.file.includes('WorldBuilder') ? '/world-builder'
       : '/writing/e2e-test-novel-001'
@@ -87,6 +89,8 @@ for (let i = 0; i < nonRoutableButtons.length; i++) {
 
   test(`@click #${idx} ${btn.label} (no crash)`, async ({ page }) => {
     const sourcePage = btn.file.includes('PipelineStatus') ? '/writing/pipeline'
+      : btn.file.includes('RuleManager') ? '/settings/rules'
+      : btn.file.includes('SkillManager') ? '/settings/skills'
       : btn.file.includes('SettingsView') ? '/settings'
       : btn.file.includes('WorldBuilder') ? '/world-builder'
       : '/writing/e2e-test-novel-001'

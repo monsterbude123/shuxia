@@ -10,7 +10,7 @@
  * ponytail: 当前使用预设模型列表，后续按需接入后端 /api/settings/models | 触发条件: 需要动态模型列表时 | 添加日期: 2026-06-24
  */
 
-import { ref, computed, watch } from "vue"
+import { ref, computed } from "vue"
 
 // ── Types ──
 

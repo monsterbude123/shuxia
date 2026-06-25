@@ -226,7 +226,7 @@
       </div>
 
       <div v-else class="novels-scroll">
-        <div v-for="(novel, idx) in filteredNovels" :key="novel.id" class="novel-card-h" :style="{ animationDelay: idx * 0.05 + 's' }" @click="router.push('/writing/chapter/' + novel.id)">
+        <div v-for="(novel, idx) in filteredNovels" :key="novel.id" class="novel-card-h" :style="{ animationDelay: idx * 0.05 + 's' }" @click="router.push('/writing/' + novel.id)">
           <div class="nc-head">
             <div class="nc-title-row">
               <span class="nc-dot" :class="'dot-' + novel.status" />
@@ -244,7 +244,7 @@
           </div>
           <div class="nc-actions" @click.stop>
             <n-button size="tiny" @click="router.push('/writing/design/' + novel.id)">剧情</n-button>
-            <n-button size="tiny" type="primary" @click="router.push('/writing/chapter/' + novel.id)">写作</n-button>
+            <n-button size="tiny" type="primary" @click="router.push('/writing/' + novel.id)">写作</n-button>
             <n-button size="tiny" secondary @click="router.push('/writing/pipeline?novel=' + novel.id)">管线</n-button>
           </div>
         </div>
@@ -345,7 +345,7 @@ async function handleCreate() {
     createOk.value = '创建成功，跳转中...'
     form.title = ''
     const novelId = result?.novel_id || result?.id
-    if (novelId) setTimeout(() => { router.push('/writing/chapter/' + novelId) }, 600)
+    if (novelId) setTimeout(() => { router.push('/writing/' + novelId) }, 600)
     await loadNovels(); await loadStats()
   } catch (e: any) { createError.value = e?.response?.data?.detail || String(e) }
   finally { creating.value = false }

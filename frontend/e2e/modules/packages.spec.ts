@@ -1,6 +1,6 @@
 /**
- * @module packages — 亚文化包 + 导入
- * views: PackageDetailView, DocViewerView, GraphView, PackageStructure, ImportView
+ * @module packages — 亚文化包/概念注册表/亚文化库/导入
+ * views: PackageDetailView, DocViewerView, GraphView, ConceptRegistryView, PackageStructure, ImportView, SubcultureLibrary
  */
 import { test, expect } from '@playwright/test'
 import { statSync } from 'node:fs'
@@ -11,7 +11,7 @@ import { filterRoutes, filterButtons } from '../utils/module-helpers'
 import { saveStamp } from '../utils/stamp'
 
 const MODULE = 'packages'
-const VIEWS = ['PackageDetailView', 'DocViewerView', 'GraphView', 'PackageStructure', 'ImportView']
+const VIEWS = ['PackageDetailView', 'DocViewerView', 'GraphView', 'ConceptRegistryView', 'PackageStructure', 'ImportView', 'SubcultureLibrary']
 
 const manifest = loadManifest()
 const routes = filterRoutes(manifest, VIEWS)
@@ -49,6 +49,8 @@ for (let i = 0; i < routableButtons.length; i++) {
     const targetRoute = fillRoute(btn.route!)
     const sourcePage = btn.file.includes('PackageStructure') ? '/writing/packages'
       : btn.file.includes('ImportView') ? '/import'
+      : btn.file.includes('SubcultureLibrary') ? '/subculture-library'
+      : btn.file.includes('ConceptRegistry') ? fillRoute('/packages/:id/concepts')
       : '/packages/4e2a4a40'
 
     await gotoAndCapture(page, sourcePage, `interact-${MODULE}-${idx}-start`, MODULE)
@@ -87,6 +89,8 @@ for (let i = 0; i < nonRoutableButtons.length; i++) {
   test(`@click #${idx} ${btn.label} (no crash)`, async ({ page }) => {
     const sourcePage = btn.file.includes('PackageStructure') ? '/writing/packages'
       : btn.file.includes('ImportView') ? '/import'
+      : btn.file.includes('SubcultureLibrary') ? '/subculture-library'
+      : btn.file.includes('ConceptRegistry') ? fillRoute('/packages/:id/concepts')
       : '/packages/4e2a4a40'
 
     await gotoAndCapture(page, sourcePage, `interact-${MODULE}-click-${idx}-start`, MODULE)

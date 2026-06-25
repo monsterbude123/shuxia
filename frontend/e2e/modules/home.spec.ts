@@ -54,14 +54,27 @@ for (let i = 0; i < routableButtons.length; i++) {
 
     let clicked = false
     try {
+      // 等 loading overlay 消失（HomeView onMounted 时 fetch 触发 n-spin）— 防止 click 被遮
+      await page.waitForSelector('.n-spin, [class*="loading"], [class*="spinner"]', { state: 'detached', timeout: 5000 }).catch(() => {})
+      await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {})
+
+      const targetUrlRegex = new RegExp(btn.route!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+
       const locator = page.getByRole('button', { name: btn.label.trim(), exact: false }).first()
       if (await locator.count() > 0) {
-        await locator.click({ timeout: 3000 })
+        // 用 Promise.all 模式：等 URL 变化 + click 同时进行
+        await Promise.all([
+          page.waitForURL(targetUrlRegex, { timeout: 10000 }).catch(() => {}),
+          locator.click({ timeout: 5000 }),
+        ])
         clicked = true
       } else {
         const link = page.getByRole('link', { name: btn.label.trim(), exact: false }).first()
         if (await link.count() > 0) {
-          await link.click({ timeout: 3000 })
+          await Promise.all([
+            page.waitForURL(targetUrlRegex, { timeout: 10000 }).catch(() => {}),
+            link.click({ timeout: 5000 }),
+          ])
           clicked = true
         }
       }
@@ -70,8 +83,8 @@ for (let i = 0; i < routableButtons.length; i++) {
     }
 
     if (clicked) {
+      // 再次确认 URL 已变更
       await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {})
-      await page.waitForTimeout(300)
       const currentPath = new URL(page.url()).pathname
       const targetPath = new URL(targetRoute, page.url() || 'http://x').pathname
       expect(currentPath.startsWith(targetPath)).toBe(true)

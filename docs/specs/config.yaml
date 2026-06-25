@@ -1,0 +1,24 @@
+# 书侠 ShuXia — Spec 项目上下文
+# 按 fullstack v3 标准：spec/changes/{change}/ 为活跃变更，archive/ 为已完成
+
+project:
+  name: shuxia
+  description: "引擎式驱动亚文化规则的 AIGC 小说创作平台"
+  language: python
+  frontend_framework: vue3
+  backend_framework: fastapi
+  database: aiosqlite
+  ai_providers: [openai, anthropic, gemini, ark]
+
+artifacts:
+  proposal_template: spec/changes/{change}/proposal.md
+  design_template: spec/changes/{change}/design.md
+  tasks_template: spec/changes/{change}/tasks.md
+  spec_template: spec/changes/{change}/specs/{capability}/spec.md
+
+rules:
+  - no_proposal_no_spec
+  - no_approved_spec_no_code
+  - no_doc_sync_no_code
+  - no_failing_test_no_production_code
+  - spec_merged_after_impl

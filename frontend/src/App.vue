@@ -26,14 +26,12 @@
     <n-dialog-provider>
       <n-message-provider>
       <n-notification-provider>
-        <!-- 写作路由 → IDE 工作台布局 -->
-        <WorkbenchLayout v-if="isWritingRoute">
-          <router-view v-slot="{ Component }">
-            <transition name="page-fade" mode="out-in">
-              <component :is="Component" />
-            </transition>
-          </router-view>
-        </WorkbenchLayout>
+        <!-- 写作路由 → 独立布局（视图自行管理 TopBar/StatusBar） -->
+        <router-view v-if="isWritingRoute" v-slot="{ Component }">
+          <transition name="page-fade" mode="out-in">
+            <component :is="Component" />
+          </transition>
+        </router-view>
 
         <!-- 其他路由 → 原有简单布局 -->
         <n-layout v-else has-sider class="app-layout">
@@ -45,7 +43,7 @@
                 <n-icon :size="22" color="var(--shuxia-accent)"><BookOpen /></n-icon>
               </div>
               <span class="logo-text">书侠 ShuXia</span>
-              <span class="logo-version">v0.3</span>
+              <span class="logo-version">{{ appStore.versionLabel }}</span>
             </div>
 
             <!-- 统计区 -->
@@ -143,15 +141,16 @@ import api from "./api/client"
 import { computed, h, onMounted, onUnmounted, ref, provide } from "vue"
 import { useRouter, useRoute } from "vue-router"
 import { NIcon, NModal, NButton, NDataTable, darkTheme, type GlobalThemeOverrides, type MenuOption } from "naive-ui"
-import { Package, Settings, Edit, BookOpen, GitBranch, FileText, Columns3, Sun, Moon, RefreshCw, Globe, CheckCircle, Activity, BarChart3, Lock } from "lucide-vue-next"
+import { Package, Settings, Edit, BookOpen, GitBranch, FileText, Columns3, Sun, Moon, RefreshCw, Globe, CheckCircle, Activity, BarChart3, Lock, Monitor } from "lucide-vue-next"
 import { useUIStore } from "./stores/ui"
+import { useAppStore } from "./stores/app"
 import { NAIVE_DENSITY_BASE } from "./design/layoutDensity"
-import WorkbenchLayout from "./layouts/WorkbenchLayout.vue"
 import CommandPalette from "./components/shared/CommandPalette.vue"
 
 const router = useRouter()
 const route = useRoute()
 const ui = useUIStore()
+const appStore = useAppStore()
 
 const currentRoute = computed(() => route.path)
 const isWritingRoute = computed(() => route.path.startsWith("/writing"))
@@ -282,6 +281,7 @@ const menuOptions: MenuOption[] = [
       { label: renderMenuLabel("P4·全局润色", "LOCKED"), key: "/writing/audit/", icon: renderIcon(CheckCircle) },
     ],
   },
+  { label: "工作台", key: "/workbench-unified", icon: renderIcon(Monitor) },
   { label: "亚文化包", key: "/writing/packages", icon: renderIcon(FileText) },
   { label: "设置", key: "/settings", icon: renderIcon(Settings) },
 ]
@@ -434,6 +434,7 @@ function onGlobalKeydown(e: KeyboardEvent) {
   checkHealth()
   loadSidebarStats()
   loadBookOptions()
+  appStore.fetchVersion()
   healthTimer = setInterval(checkHealth, 30000)
   window.addEventListener("keydown", onGlobalKeydown)
 })
@@ -527,7 +528,18 @@ onUnmounted(() => {
 .menu-pipeline-header {
   font-size: 10px; font-weight: 600; text-transform: uppercase;
   letter-spacing: 0.08em; color: var(--shuxia-text-muted);
-  padding: 4px 0;
+  padding: var(--shuxia-space-xs) 0;
+  margin: 0;
+  line-height: 1.2;
+}
+
+/* ponytail: 压缩 n-menu group header 默认留白 | 触发条件: 升级 Naive UI ≥3.0 后删除本覆盖 */
+:deep(.n-menu-item-group-header) {
+  padding: var(--shuxia-space-xs) 12px;
+  margin: 0;
+}
+:deep(.n-menu-item-group-header + .n-menu-item) {
+  margin-top: 0;
 }
 
 /* T4.6 Cold start loading overlay */

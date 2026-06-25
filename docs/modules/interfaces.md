@@ -37,7 +37,7 @@
 | GET | `/api/writing/novels/{id}/chapters` | 列出所有章节 | ✅ |
 | GET | `/api/writing/novels/{id}/status` | 查询管线状态 | ✅ |
 
-### 剧情编排（8 端点，v0.6 新增）
+### 剧情编排（10 端点，v0.6 新增，v0.4 扩展）
 
 | 方法 | 路径 | 功能 | 状态 |
 |------|------|------|------|
@@ -49,6 +49,8 @@
 | PUT | `/api/writing/{novel_id}/volume/{n}` | 保存分卷骨架 | ⚠️ |
 | POST | `/api/writing/{novel_id}/volume/{n}/cast-assign` | 章节-角色映射 | ⚠️ |
 | POST | `/api/writing/{novel_id}/volume/{n}/foreshadows/generate` | 分卷伏笔生成 | ⚠️ |
+| POST | `/api/writing/{novel_id}/execute` | 统一指令执行（Orchestrator SSE） | ✅ v0.4 |
+| POST | `/api/writing/{novel_id}/inline-edit` | 编辑器内联 AI 编辑（SSE） | ✅ v0.4 |
 
 ### 角色管理（9 端点，v0.6 新增）
 
@@ -169,5 +171,6 @@ axios 错误
 
 | 日期 | 版本 | 变更 |
 |------|------|------|
+| 2026-06-25 | v0.8 | 04-22 工作台整合：新增 `POST /execute`（Orchestrator SSE）和 `POST /inline-edit` 端点 |
 | 2026-06-24 | v0.7 | 新增诊断反馈系统章节（前后端诊断链路 + 关键文件清单 + 测试覆盖） |
 | 2026-06-23 | v0.6 | 初始创建：从 SDD 缺口扫描补全接口层模块文档，含 65+ 端点全览 |

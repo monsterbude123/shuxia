@@ -253,7 +253,6 @@ function onMenuSelect(key: string) {
 // --- Tags ---
 const showTagInput = ref(false)
 const tagValue = ref("")
-const tagInputRef = ref<HTMLInputElement | null>(null)
 
 const TAG_PALETTE = [
   "#E74C3C", "#3498DB", "#2ECC71", "#F39C12", "#9B59B6",

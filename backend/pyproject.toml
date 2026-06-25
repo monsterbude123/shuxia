@@ -7,6 +7,7 @@ requires-python = ">=3.13"
 dependencies = [
     "aiosqlite>=0.22.1",
     "anthropic>=0.40.0",
+    "browser-use[core]>=0.11.13",
     "chromadb>=1.0",
     "fastapi>=0.137.2",
     "httpx>=0.28",

@@ -71,7 +71,7 @@ export interface Tab {
   id: string
   title: string
   type: "editor" | "graph" | "table" | "pipeline"
-  filePath?: string
+  filePath?: string | null
   dirty: boolean
   viewState?: any
 }
@@ -89,7 +89,7 @@ const props = withDefaults(
   }>(),
   {
     tabs: () => [],
-    activeId: () => null,
+    activeId: undefined,
     splitMode: false,
   },
 )
@@ -207,7 +207,6 @@ function onCtxMenuSelect(key: string) {
 }
 
 // ── Drag & Drop ──
-const tabsWrapRef = ref<HTMLElement | null>(null)
 const dragSrcId = ref<string | null>(null)
 const dragSrcIndex = ref(-1)
 const dragOverId = ref<string | null>(null)

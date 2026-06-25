@@ -160,11 +160,11 @@ function onDragStart(e: DragEvent, item: PickerItem, group: PickerGroup, index: 
   e.dataTransfer.setData('text/plain', item.id)
 }
 
-function onDragOver(e: DragEvent, item: PickerItem) {
+function onDragOver(_e: DragEvent, item: PickerItem) {
   dragOverId.value = item.id
 }
 
-function onDrop(e: DragEvent, item: PickerItem, group: PickerGroup, targetIndex: number) {
+function onDrop(_e: DragEvent, item: PickerItem, group: PickerGroup, targetIndex: number) {
   if (!dragPayload || dragPayload.item.id === item.id) return
   const srcGroup = dragPayload.group
   const srcIndex = dragPayload.index

@@ -20,6 +20,7 @@ from .writing_models import (
     TaskPlanRequest,
     TaskPlanResponse,
     BuilderRunRequest,
+    ExecuteInstructionRequest,
 )
 
 logger = logging.getLogger("shuxia.writing_api")
@@ -593,6 +594,48 @@ async def api_task_template_execute(novel_id: str, template_id: str):
         except Exception as e:
             logger.exception("模板执行异常: %s", e)
             yield f"data: {json.dumps({'event': 'error', 'code': 'EXECUTION_ERROR', 'message': str(e)}, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(
+        _generate(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+# ============================================================================
+# BE-FIX-03: POST /{novel_id}/execute — 统一指令执行（Orchestrator SSE）
+# ============================================================================
+
+
+@router.post("/{novel_id}/execute")
+async def api_execute_instruction(novel_id: str, req: ExecuteInstructionRequest):
+    """统一指令执行入口 — 根据 mode 自动路由 chapter/task 管线
+
+    SSE 事件类型: status_change | complete | error
+    """
+    from database import get_db
+    from engine.orchestrator import execute_instruction
+
+    # 验证 novel 存在
+    async with get_db() as db:
+        rows = await db.execute_fetchall(
+            "SELECT id FROM novels WHERE id = ?", (novel_id,)
+        )
+        if not rows:
+            raise HTTPException(status_code=404, detail=f"Novel '{novel_id}' 不存在")
+
+    async def _generate():
+        async for sse_evt in execute_instruction(
+            novel_id=novel_id,
+            instruction=req.instruction,
+            mode=req.mode,
+            model=req.model,
+        ):
+            yield sse_evt
 
     return StreamingResponse(
         _generate(),

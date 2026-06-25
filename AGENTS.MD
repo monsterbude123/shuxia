@@ -7,7 +7,7 @@
 ## 项目身份
 
 - **名称**：书侠 ShuXia
-- **版本**：0.2.0
+- **版本**：0.5.0
 - **类型**：Tauri 桌面应用（Vue3 前端 + Python FastAPI sidecar 后端 + SQLite + ChromaDB）
 - **定位**：亚文化世界构建包管理 + AI 写作引擎，PlotPilot 兼容
 - **架构文档**：`docs/architecture.md`（任何设计变更必须先读它）
@@ -324,7 +324,7 @@ fullstack 技能在本项目常开（SDD+TDD+DOC FIRST）。
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **shuxia** (8010 symbols, 12118 relationships, 205 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+This project is indexed by GitNexus as **shuxia** (13392 symbols, 21720 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
 
 > If any GitNexus tool warns the index is stale, run `npx gitnexus analyze` in terminal first.
 
