@@ -1,0 +1,114 @@
+{
+  "home": {
+    "total": 1,
+    "passed": 1,
+    "failed": 0,
+    "timestamp": "2026-06-24T08:00:05.495Z",
+    "screenshotsDir": "debug/screenshots/home"
+  },
+  "design": {
+    "total": 8,
+    "passed": 8,
+    "failed": 0,
+    "timestamp": "2026-06-24T02:54:46.379Z",
+    "screenshotsDir": "debug/screenshots/design"
+  },
+  "packages": {
+    "total": 25,
+    "passed": 25,
+    "failed": 0,
+    "timestamp": "2026-06-24T08:02:07.511Z",
+    "screenshotsDir": "debug/screenshots/packages"
+  },
+  "chapter": {
+    "total": 16,
+    "passed": 16,
+    "failed": 0,
+    "timestamp": "2026-06-24T02:55:36.932Z",
+    "screenshotsDir": "debug/screenshots/chapter"
+  },
+  "audit": {
+    "total": 3,
+    "passed": 3,
+    "failed": 0,
+    "timestamp": "2026-06-24T02:57:02.411Z",
+    "screenshotsDir": "debug/screenshots/audit"
+  },
+  "cast": {
+    "total": 13,
+    "passed": 13,
+    "failed": 0,
+    "timestamp": "2026-06-24T02:58:04.081Z",
+    "screenshotsDir": "debug/screenshots/cast"
+  },
+  "foreshadow": {
+    "total": 4,
+    "passed": 4,
+    "failed": 0,
+    "timestamp": "2026-06-24T02:58:30.045Z",
+    "screenshotsDir": "debug/screenshots/foreshadow"
+  },
+  "infra": {
+    "total": 6,
+    "passed": 6,
+    "failed": 0,
+    "timestamp": "2026-06-24T02:58:51.813Z",
+    "screenshotsDir": "debug/screenshots/infra"
+  },
+  "workbench": {
+    "total": 20,
+    "passed": 20,
+    "failed": 0,
+    "timestamp": "2026-06-25T03:52:07.147Z",
+    "screenshotsDir": "debug/screenshots/workbench"
+  },
+  "workbench-unified": {
+    "total": 21,
+    "passed": 21,
+    "failed": 0,
+    "timestamp": "2026-06-25T04:20:43.157Z",
+    "screenshotsDir": "debug/screenshots/workbench-unified"
+  },
+  "pipeline-sse": {
+    "total": 2,
+    "passed": 2,
+    "failed": 0,
+    "timestamp": "2026-06-25T04:25:06.661Z",
+    "screenshotsDir": "debug/screenshots/pipeline-sse"
+  },
+  "task-orchestration": {
+    "total": 10,
+    "passed": 10,
+    "failed": 0,
+    "timestamp": "2026-06-25T04:30:29.598Z",
+    "screenshotsDir": "debug/screenshots/task-orchestration"
+  },
+  "inline-diff": {
+    "total": 9,
+    "passed": 9,
+    "failed": 0,
+    "timestamp": "2026-06-25T05:08:04.395Z",
+    "screenshotsDir": "debug/screenshots/inline-diff"
+  },
+  "context-inspector": {
+    "total": 11,
+    "passed": 11,
+    "failed": 0,
+    "timestamp": "2026-06-25T04:32:03.772Z",
+    "screenshotsDir": "debug/screenshots/context-inspector"
+  },
+  "filetree-operations": {
+    "total": 12,
+    "passed": 12,
+    "failed": 0,
+    "timestamp": "2026-06-25T05:05:59.813Z",
+    "screenshotsDir": "debug/screenshots/filetree-operations"
+  },
+  "index-panel": {
+    "total": 8,
+    "passed": 8,
+    "failed": 0,
+    "timestamp": "2026-06-25T05:07:31.593Z",
+    "screenshotsDir": "debug/screenshots/index-panel"
+  }
+}

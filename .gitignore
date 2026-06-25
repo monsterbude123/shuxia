@@ -1,0 +1,105 @@
+# ── Python / 后端 ──
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+*.egg-info/
+.eggs/
+dist/
+build/
+*.egg
+
+# ── Node / 前端 ──
+node_modules/
+frontend/dist/
+frontend/dist-ssr/
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ── Rust / Tauri ──
+frontend/src-tauri/target/
+frontend/src-tauri/gen/schemas/
+
+# ── 环境配置（保留 .env.example 模板） ──
+.env
+.env.*
+!.env.example
+
+# ── 运行时数据（DB / ChromaDB / packages） ──
+data/
+*.db
+*.sqlite
+*.sqlite3
+*.db-shm
+*.db-wal
+
+# ── 测试覆盖率 ──
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# ── 日志 ──
+logs/
+*.log
+
+# ── 前端临时产物（vite dump / 测试产物） ──
+frontend/vite-err*.txt
+frontend/vite-out*.txt
+frontend/temp.py
+frontend/test.png
+frontend/test-results/
+frontend/debug/
+
+# ── 后端根目录临时脚本 / 输出（_ 前缀） ──
+backend/_*.py
+backend/_*.txt
+backend/_*.ps1
+
+
+# ── 调试产物 ──
+debug/
+
+# ── 临时目录 ──
+tmp/
+_tmp_import/
+# ── 备份文件 ──
+*.bak
+*.patch
+
+# ── 本地 Agent / Codex 缓存 ──
+.codex/
+
+# ── 根级临时工具脚本（scripts/_ 前缀） ──
+scripts/_*.py
+
+# ── 演示备份（临时占位） ──
+_demo_pkg_backup/
+
+# ── IDE / 编辑器 ──
+.vscode/
+!.vscode/extensions.json
+.idea/
+.trae/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+*~
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+
+.claude/
+
+.agent.pid
+.agent.state.json

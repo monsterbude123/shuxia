@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "es2020",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "types": ["@playwright/test", "node"],
+    "lib": ["es2020", "dom"],
+    "noEmit": true
+  },
+  "include": ["e2e/**/*.ts"]
+}

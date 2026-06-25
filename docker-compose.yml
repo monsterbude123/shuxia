@@ -1,0 +1,59 @@
+# ── 书侠 ShuXia Docker Compose ──
+# 启动:   docker compose up -d
+# 停止:   docker compose down
+# 重建:   docker compose up -d --build
+# 完全重置（含数据）: docker compose down -v && docker compose up -d --build
+#
+# 依赖更新:
+#   前端 package.json 变更 → docker compose up -d --build frontend
+#   后端 pyproject.toml 变更 → docker compose up -d --build backend
+#   node_modules/venv 在镜像构建时写入，无需额外卷
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: shuxia-be
+    ports:
+      - "8765:8765"
+    volumes:
+      # 运行时数据持久化（SQLite + ChromaDB + 导入的亚文化包）
+      - shuxia-data:/app/data
+      # .env 配置（LLM API Key 等）
+      - ./backend/.env:/app/.env:ro
+    environment:
+      - SHUXIA_DATA_DIR=/app/data
+    restart: unless-stopped
+    networks:
+      - shuxia-net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: shuxia-fe
+    ports:
+      - "5173:5173"
+    volumes:
+      # 源码 bind mount（开发热更新，修改代码即刷新）
+      - ./frontend/src:/app/src:ro
+      - ./frontend/index.html:/app/index.html:ro
+      - ./frontend/vite.config.ts:/app/vite.config.ts:ro
+      - ./frontend/tsconfig.json:/app/tsconfig.json:ro
+      - ./frontend/tsconfig.app.json:/app/tsconfig.app.json:ro
+      - ./frontend/tsconfig.node.json:/app/tsconfig.node.json:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - shuxia-net
+
+volumes:
+  shuxia-data:
+    name: shuxia-data
+
+networks:
+  shuxia-net:
+    name: shuxia-net

@@ -1,0 +1,247 @@
+/* ============================================
+   书侠 ShuXia v0.3.0 — Design System
+   Light / Dark dual-theme CSS variables
+   对标 PlotPilot 设计规范
+   ============================================ */
+
+/* ── VS Code 设计令牌（基础层） ── */
+@import './assets/tokens.css';
+
+/* ── 中文字体栈（基于 tokens） ── */
+:root {
+  --shuxia-font-sans: "Inter", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", var(--font-family);
+  --shuxia-font-heading: "Fira Sans", "Microsoft YaHei", var(--font-family);
+  --shuxia-font-mono: var(--font-mono);
+  --shuxia-font-serif: "Noto Serif SC", "Source Han Serif CN", "Songti SC", Georgia, serif;
+}
+
+/* ── 亮色主题 ── */
+:root, [data-theme="light"] {
+  --shuxia-bg-base: #EEF1F6;
+  --shuxia-bg-surface: #FFFFFF;
+  --shuxia-bg-elevated: #F1F5F9;
+  --shuxia-bg-hover: #E2E8F0;
+  --shuxia-bg-code: #0F172A;
+  --shuxia-bg-muted: #F8FAFC;
+
+  --shuxia-text-primary: #111827;
+  --shuxia-text-secondary: #475569;
+  --shuxia-text-muted: #94A3B8;
+  --shuxia-text-inverse: #FFFFFF;
+
+  --shuxia-border: rgba(15, 23, 42, 0.09);
+  --shuxia-border-light: #E2E8F0;
+  --shuxia-divider: rgba(15, 23, 42, 0.06);
+
+  --shuxia-accent: #4F46E5;
+  --shuxia-accent-hover: #6366F1;
+  --shuxia-accent-pressed: #4338CA;
+  --shuxia-accent-soft: rgba(79, 70, 229, 0.08);
+  --shuxia-accent-border: rgba(79, 70, 229, 0.18);
+
+  --shuxia-success: #10B981;
+  --shuxia-success-soft: rgba(16, 185, 129, 0.12);
+  --shuxia-error: #EF4444;
+  --shuxia-error-soft: rgba(239, 68, 68, 0.12);
+  --shuxia-warning: #F59E0B;
+  --shuxia-warning-soft: rgba(245, 158, 11, 0.12);
+  --shuxia-info: #3B82F6;
+  --shuxia-info-soft: rgba(59, 130, 246, 0.12);
+
+  --shuxia-gold: #D4A853;
+  --shuxia-gold-light: #F5DEB3;
+  --shuxia-gold-dim: rgba(212, 168, 83, 0.15);
+  --shuxia-gold-border: rgba(212, 168, 83, 0.25);
+
+  --shuxia-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --shuxia-shadow-md: 0 4px 16px rgba(15, 23, 42, 0.06);
+  --shuxia-shadow-lg: 0 8px 28px rgba(15, 23, 42, 0.08);
+
+  --shuxia-radius-xs: 4px;
+  --shuxia-radius-sm: 6px;
+  --shuxia-radius-md: 10px;
+  --shuxia-radius-lg: 14px;
+  --shuxia-radius-xl: 20px;
+
+  --shuxia-transition-fast: 150ms ease;
+  --shuxia-transition-base: 200ms cubic-bezier(0.4, 0, 0.2, 1);
+  --shuxia-transition-slow: 300ms ease;
+
+  --shuxia-space-xs: 4px;
+  --shuxia-space-sm: 8px;
+  --shuxia-space-md: 16px;
+  --shuxia-space-lg: 24px;
+  --shuxia-space-xl: 32px;
+
+  --shuxia-sidebar-width: 220px;
+  --shuxia-content-max: 1200px;
+
+  color-scheme: light;
+  font-family: var(--shuxia-font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── 暗色主题 ── */
+[data-theme="dark"] {
+  --shuxia-bg-base: #0B1120;
+  --shuxia-bg-surface: #151E2F;
+  --shuxia-bg-elevated: #1E293B;
+  --shuxia-bg-hover: #243044;
+  --shuxia-bg-code: #020617;
+  --shuxia-bg-muted: #0F1729;
+
+  --shuxia-text-primary: #E2E8F0;
+  --shuxia-text-secondary: #94A3B8;
+  --shuxia-text-muted: #64748B;
+  --shuxia-text-inverse: #0B1120;
+
+  --shuxia-border: rgba(148, 163, 184, 0.12);
+  --shuxia-border-light: #334155;
+  --shuxia-divider: rgba(148, 163, 184, 0.08);
+
+  --shuxia-accent: #818CF8;
+  --shuxia-accent-hover: #A5B4FC;
+  --shuxia-accent-pressed: #6366F1;
+  --shuxia-accent-soft: rgba(129, 140, 248, 0.12);
+  --shuxia-accent-border: rgba(129, 140, 248, 0.25);
+
+  --shuxia-success: #34D399;
+  --shuxia-success-soft: rgba(52, 211, 153, 0.12);
+  --shuxia-error: #F87171;
+  --shuxia-error-soft: rgba(248, 113, 113, 0.12);
+  --shuxia-warning: #FBBF24;
+  --shuxia-warning-soft: rgba(251, 191, 36, 0.12);
+  --shuxia-info: #60A5FA;
+  --shuxia-info-soft: rgba(96, 165, 250, 0.12);
+
+  --shuxia-gold: #D4A853;
+  --shuxia-gold-light: #F5DEB3;
+  --shuxia-gold-dim: rgba(212, 168, 83, 0.12);
+  --shuxia-gold-border: rgba(212, 168, 83, 0.2);
+
+  --shuxia-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shuxia-shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
+  --shuxia-shadow-lg: 0 8px 28px rgba(0, 0, 0, 0.5);
+
+  color-scheme: dark;
+}
+
+/* ── 锚点暗色主题（黑金） ── */
+[data-theme="anchor"] {
+  --shuxia-accent: #C9A227;
+  --shuxia-accent-hover: #DDB930;
+  --shuxia-accent-pressed: #A88A1F;
+  --shuxia-accent-soft: rgba(201, 162, 39, 0.12);
+  --shuxia-accent-border: rgba(201, 162, 39, 0.2);
+}
+
+/* ── 全局重置 ── */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--shuxia-bg-base);
+  color: var(--shuxia-text-primary);
+  font-family: var(--font-family);
+  line-height: 1.6;
+  transition: background-color var(--shuxia-transition-slow), color var(--shuxia-transition-slow);
+}
+
+/* ── 滚动条（VS Code 风格细滚动条） ── */
+::-webkit-scrollbar { width: var(--scrollbar-width); height: var(--scrollbar-width); }
+::-webkit-scrollbar-track { background: var(--scrollbar-bg); }
+::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 2px; }
+::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); }
+
+/* ── 选中 ── */
+::selection { background: var(--shuxia-accent-soft); color: var(--shuxia-accent); }
+
+/* ── 焦点 ── */
+:focus-visible { outline: 2px solid var(--shuxia-accent); outline-offset: 2px; }
+
+/* ── 减速动 ── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* ── 主题切换过渡 ── */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.32s;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+::view-transition-old(root) { animation-name: theme-fade-out; }
+::view-transition-new(root) { animation-name: theme-fade-in; }
+
+@keyframes theme-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes theme-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* ── 动画关键帧 ── */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pulse-glow {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+/* ── 页面共享过渡 ── */
+.page-fade-enter-active,
+.page-fade-leave-active { transition: opacity 0.2s ease, transform 0.2s ease; }
+.page-fade-enter-from { opacity: 0; transform: translateY(6px); }
+.page-fade-leave-to { opacity: 0; transform: translateY(-4px); }
+
+/* ── 布局工具类 ── */
+.page { padding: var(--shuxia-space-xl); max-width: var(--shuxia-content-max); margin: 0 auto; }
+.page-title { margin-bottom: var(--shuxia-space-lg); }
+.page-title h2 { margin: 0 0 4px; font-family: var(--shuxia-font-heading); }
+.empty-state { display: flex; justify-content: center; align-items: center; min-height: 300px; }
+
+/* ── 卡片网格 ── */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--shuxia-space-md);
+}
+.card-grid .n-card { transition: transform var(--shuxia-transition-fast), box-shadow var(--shuxia-transition-fast); }
+.card-grid .n-card:hover { transform: translateY(-2px); box-shadow: var(--shuxia-shadow-md); }
+
+/* ── 文本块 ── */
+pre.text-block {
+  white-space: pre-wrap; font-family: var(--shuxia-font-mono);
+  font-size: 13px; line-height: 1.7; padding: 16px;
+  background: var(--shuxia-bg-code); color: var(--shuxia-text-primary);
+  border-radius: var(--shuxia-radius-md); max-height: 500px; overflow-y: auto;
+}
+
+/* ── 统计栏（全局复用） ── */
+.stats-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 20px; background: var(--shuxia-bg-surface);
+  border-bottom: 1px solid var(--shuxia-border); flex-shrink: 0;
+  min-height: 44px;
+}
+.stats-bar-left, .stats-bar-right { display: flex; align-items: center; gap: 12px; }
+.stats-bar-center { display: flex; align-items: center; gap: 24px; }
+.stat-item { display: flex; flex-direction: column; align-items: center; }
+.stat-value { font-size: 16px; font-weight: 600; font-family: var(--shuxia-font-mono); color: var(--shuxia-text-primary); }
+.stat-label { font-size: 11px; color: var(--shuxia-text-muted); }
+
+/* ── 响应式辅助 ── */
+@media (max-width: 768px) {
+  .page { padding: var(--shuxia-space-md); }
+  .card-grid { grid-template-columns: 1fr; }
+  .stats-bar { padding: 6px 12px; }
+  .stats-bar-center { gap: 12px; }
+}
+
+/* ── 数据表格增强 ── */
+.n-data-table .n-data-table-th { font-weight: 600; font-size: 12px; letter-spacing: 0.02em; }
+.n-data-table .n-data-table-td { font-size: 13px; }
+
+/* ── 骨架屏 ── */
+.skeleton-card { min-height: 120px; }

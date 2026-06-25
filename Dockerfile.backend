@@ -1,0 +1,32 @@
+# ── 书侠 ShuXia 后端 ──
+# Python 3.13 + FastAPI + LangGraph + ChromaDB
+# build context: shuxia/
+
+FROM python:3.13-slim
+
+WORKDIR /app
+
+# 系统依赖（使用清华镜像加速）
+RUN apt-get update -o Acquire::http::Timeout=30 && \
+    apt-get install -y --no-install-recommends curl ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
+
+# uv 包管理器（pip 安装，不走 ghcr.io；使用清华镜像避免 TLS 超时）
+RUN pip install --no-cache-dir -i https://pypi.tuna.tsinghua.edu.cn/simple uv
+
+# ── 依赖层缓存 ──
+COPY backend/pyproject.toml backend/uv.lock ./
+RUN uv sync --frozen --no-dev
+
+# ── 源码 ──
+COPY backend/ ./
+
+# 数据目录
+RUN mkdir -p /app/data/packages /app/data/chroma_db
+
+EXPOSE 8765
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD curl -f http://localhost:8765/api/health || exit 1
+
+CMD ["/app/.venv/bin/python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8765", "--log-level", "warning"]

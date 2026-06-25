@@ -1,0 +1,1000 @@
+{
+  "generatedAt": "2026-06-24T12:08:05.450Z",
+  "version": "1",
+  "routes": [
+    {
+      "path": "/",
+      "view": "HomeView",
+      "needsAuth": false,
+      "preconditions": []
+    },
+    {
+      "path": "/packages/:id",
+      "view": "PackageDetailView",
+      "needsAuth": false,
+      "preconditions": [
+        "id"
+      ]
+    },
+    {
+      "path": "/packages/:id/docs/:docId",
+      "view": "DocViewerView",
+      "needsAuth": false,
+      "preconditions": [
+        "id",
+        "docId"
+      ]
+    },
+    {
+      "path": "/packages/:id/graph",
+      "view": "GraphView",
+      "needsAuth": false,
+      "preconditions": [
+        "id"
+      ]
+    },
+    {
+      "path": "/packages/:id/concepts",
+      "view": "ConceptRegistryView",
+      "needsAuth": false,
+      "preconditions": [
+        "id"
+      ]
+    },
+    {
+      "path": "/import",
+      "view": "ImportView",
+      "needsAuth": false,
+      "preconditions": []
+    },
+    {
+      "path": "/settings",
+      "view": "SettingsView",
+      "needsAuth": false,
+      "preconditions": []
+    },
+    {
+      "path": "/settings/rules",
+      "view": "RuleManager",
+      "needsAuth": false,
+      "preconditions": []
+    },
+    {
+      "path": "/world-builder",
+      "view": "WorldBuilderView",
+      "needsAuth": false,
+      "preconditions": []
+    },
+    {
+      "path": "/writing/:novelId",
+      "view": "WritingWorkspaceView",
+      "needsAuth": false,
+      "preconditions": [
+        "novelId"
+      ]
+    },
+    {
+      "path": "/writing/:novelId/volume/:n",
+      "view": "VolumeDesignView",
+      "needsAuth": false,
+      "preconditions": [
+        "novelId",
+        "n"
+      ]
+    },
+    {
+      "path": "/writing/:novelId/volume/:n/cast",
+      "view": "CastAssignView",
+      "needsAuth": false,
+      "preconditions": [
+        "novelId",
+        "n"
+      ]
+    },
+    {
+      "path": "/writing/:novelId/trails",
+      "view": "CharacterTrailView",
+      "needsAuth": false,
+      "preconditions": [
+        "novelId"
+      ]
+    },
+    {
+      "path": "/writing/:novelId/chapter/:n/plan",
+      "view": "ChapterPlanView",
+      "needsAuth": false,
+      "preconditions": [
+        "novelId",
+        "n"
+      ]
+    },
+    {
+      "path": "/writing/:novelId/cast",
+      "view": "CastView",
+      "needsAuth": false,
+      "preconditions": [
+        "novelId"
+      ]
+    },
+    {
+      "path": "/writing/:novelId/foreshadows",
+      "view": "ForeshadowView",
+      "needsAuth": false,
+      "preconditions": [
+        "novelId"
+      ]
+    },
+    {
+      "path": "/writing/novels",
+      "view": "NovelManage",
+      "needsAuth": false,
+      "preconditions": []
+    },
+    {
+      "path": "/writing/design/:novelId",
+      "view": "PlotDesign",
+      "needsAuth": false,
+      "preconditions": [
+        "novelId"
+      ]
+    },
+    {
+      "path": "/writing/chapter/:novelId",
+      "view": "ChapterWrite",
+      "needsAuth": false,
+      "preconditions": [
+        "novelId"
+      ]
+    },
+    {
+      "path": "/writing/:novelId/overview",
+      "view": "DesignOverview",
+      "needsAuth": false,
+      "preconditions": [
+        "novelId"
+      ]
+    },
+    {
+      "path": "/writing/:novelId/chapter/:chapterNum",
+      "view": "ChapterRead",
+      "needsAuth": false,
+      "preconditions": [
+        "novelId",
+        "chapterNum"
+      ]
+    },
+    {
+      "path": "/writing/packages",
+      "view": "PackageStructure",
+      "needsAuth": false,
+      "preconditions": []
+    },
+    {
+      "path": "/writing/pipeline",
+      "view": "PipelineStatus",
+      "needsAuth": false,
+      "preconditions": []
+    },
+    {
+      "path": "/writing/:novelId/audit",
+      "view": "GlobalAuditView",
+      "needsAuth": false,
+      "preconditions": [
+        "novelId"
+      ]
+    }
+  ],
+  "buttons": [
+    {
+      "file": "src/App.vue",
+      "label": "刷新数据"
+    },
+    {
+      "file": "src/App.vue",
+      "label": "ui.resolvedDark ?"
+    },
+    {
+      "file": "src/App.vue",
+      "label": "去创建",
+      "route": "/"
+    },
+    {
+      "file": "src/components/BreadcrumbNav.vue",
+      "label": "{{ item.label }}"
+    },
+    {
+      "file": "src/components/layout/BottomBar.vue",
+      "label": "隐藏底栏"
+    },
+    {
+      "file": "src/components/layout/TopBar.vue",
+      "label": "全局搜索 (Ctrl+Shift+F)"
+    },
+    {
+      "file": "src/components/layout/TopBar.vue",
+      "label": "命令面板 (Ctrl+K)"
+    },
+    {
+      "file": "src/components/layout/TopBar.vue",
+      "label": "ui.resolvedDark ?"
+    },
+    {
+      "file": "src/components/stats/StatsTopBar.vue",
+      "label": "导出 ▾"
+    },
+    {
+      "file": "src/components/stats/StatsTopBar.vue",
+      "label": "⚙"
+    },
+    {
+      "file": "src/components/workbench/AgentBuilder.vue",
+      "label": "复制 Agent"
+    },
+    {
+      "file": "src/components/workbench/AgentBuilder.vue",
+      "label": "测试运行"
+    },
+    {
+      "file": "src/components/workbench/AgentBuilder.vue",
+      "label": "保存 Agent"
+    },
+    {
+      "file": "src/components/workbench/ChapterList.vue",
+      "label": "去写作"
+    },
+    {
+      "file": "src/components/workbench/ChapterList.vue",
+      "label": "查看更多（剩余 {{ chapters.length - visibleCount }} 章）"
+    },
+    {
+      "file": "src/components/workbench/ContextInspector.vue",
+      "label": "{{ allCharactersLocked ? '解锁全部' : '锁定全部' }}"
+    },
+    {
+      "file": "src/components/workbench/ContextInspector.vue",
+      "label": "✎"
+    },
+    {
+      "file": "src/components/workbench/ContextInspector.vue",
+      "label": "{{ allForeshadowsLocked ? '解锁全部' : '锁定全部' }}"
+    },
+    {
+      "file": "src/components/workbench/ContextInspector.vue",
+      "label": "✕"
+    },
+    {
+      "file": "src/components/workbench/ContextInspector.vue",
+      "label": "✎ 编辑"
+    },
+    {
+      "file": "src/components/workbench/ContextInspector.vue",
+      "label": "添加"
+    },
+    {
+      "file": "src/components/workbench/ContextInspector.vue",
+      "label": "取消"
+    },
+    {
+      "file": "src/components/workbench/ContextInspector.vue",
+      "label": "+ 临时注入规则"
+    },
+    {
+      "file": "src/components/workbench/ContextInspector.vue",
+      "label": "刷新"
+    },
+    {
+      "file": "src/components/workbench/ContextInspector.vue",
+      "label": "✕"
+    },
+    {
+      "file": "src/components/workbench/ContextInspector.vue",
+      "label": "+ 手动添加文档"
+    },
+    {
+      "file": "src/components/workbench/ContextInspector.vue",
+      "label": "复制"
+    },
+    {
+      "file": "src/components/workbench/ContextInspector.vue",
+      "label": "💾 保存为上下文快照"
+    },
+    {
+      "file": "src/components/workbench/ContextPicker.vue",
+      "label": "全选"
+    },
+    {
+      "file": "src/components/workbench/ContextPicker.vue",
+      "label": "清空"
+    },
+    {
+      "file": "src/components/workbench/ContextPicker.vue",
+      "label": "应用上下文"
+    },
+    {
+      "file": "src/components/workbench/ContextPicker.vue",
+      "label": "💾 保存快照"
+    },
+    {
+      "file": "src/components/workbench/FileTree.vue",
+      "label": "取消"
+    },
+    {
+      "file": "src/components/workbench/FileTree.vue",
+      "label": "确定"
+    },
+    {
+      "file": "src/components/workbench/FileTree.vue",
+      "label": "取消"
+    },
+    {
+      "file": "src/components/workbench/FileTree.vue",
+      "label": "确定"
+    },
+    {
+      "file": "src/components/workbench/FileTreeNode.vue",
+      "label": "&times;",
+      "native": true
+    },
+    {
+      "file": "src/components/workbench/FileTreeNode.vue",
+      "label": "+",
+      "native": true
+    },
+    {
+      "file": "src/components/workbench/IndexPanel.vue",
+      "label": "批量索引"
+    },
+    {
+      "file": "src/components/workbench/IndexPanel.vue",
+      "label": "全部重建"
+    },
+    {
+      "file": "src/components/workbench/IndexPanel.vue",
+      "label": "重建"
+    },
+    {
+      "file": "src/components/workbench/IndexPanel.vue",
+      "label": "搜索"
+    },
+    {
+      "file": "src/components/workbench/PipelinePanel.vue",
+      "label": "重试"
+    },
+    {
+      "file": "src/components/workbench/TabBar.vue",
+      "label": "&times;",
+      "native": true
+    },
+    {
+      "file": "src/components/workbench/TabBar.vue",
+      "label": "⬜",
+      "native": true
+    },
+    {
+      "file": "src/components/workbench/TaskPanel.vue",
+      "label": "💬 Chat",
+      "native": true
+    },
+    {
+      "file": "src/components/workbench/TaskPanel.vue",
+      "label": "📋 Builder",
+      "native": true
+    },
+    {
+      "file": "src/components/workbench/TaskPanel.vue",
+      "label": "{{ collapsed ? '▴' : '▾' }}",
+      "native": true
+    },
+    {
+      "file": "src/components/workbench/TaskPanelBuilder.vue",
+      "label": "🤖 智能拆解"
+    },
+    {
+      "file": "src/components/workbench/TaskPanelBuilder.vue",
+      "label": "▶"
+    },
+    {
+      "file": "src/components/workbench/TaskPanelBuilder.vue",
+      "label": "×"
+    },
+    {
+      "file": "src/components/workbench/TaskPanelBuilder.vue",
+      "label": "取消"
+    },
+    {
+      "file": "src/components/workbench/TaskPanelBuilder.vue",
+      "label": "确定"
+    },
+    {
+      "file": "src/components/workbench/TaskPanelChat.vue",
+      "label": "接受"
+    },
+    {
+      "file": "src/components/workbench/TaskPanelChat.vue",
+      "label": "拒绝"
+    },
+    {
+      "file": "src/components/workbench/TaskPanelChat.vue",
+      "label": "追问"
+    },
+    {
+      "file": "src/components/workbench/TaskPanelChat.vue",
+      "label": "发送"
+    },
+    {
+      "file": "src/components/workbench/views/EditorView.vue",
+      "label": "H"
+    },
+    {
+      "file": "src/components/workbench/views/PipelineView.vue",
+      "label": "{{ expandedTracebacks.has(node.id) ? '▲ 收起 traceback' : '▼ 展开 traceback' }}",
+      "native": true
+    },
+    {
+      "file": "src/components/workbench/views/PipelineView.vue",
+      "label": "重试",
+      "native": true
+    },
+    {
+      "file": "src/components/workbench/views/PipelineView.vue",
+      "label": "{{ isStreaming ? '暂停' : '开始' }}",
+      "native": true
+    },
+    {
+      "file": "src/components/workbench/views/PipelineView.vue",
+      "label": "清空",
+      "native": true
+    },
+    {
+      "file": "src/components/workbench/views/PipelineView.vue",
+      "label": "回滚",
+      "native": true
+    },
+    {
+      "file": "src/layouts/WorkbenchLayout.vue",
+      "label": "📁",
+      "native": true
+    },
+    {
+      "file": "src/layouts/WorkbenchLayout.vue",
+      "label": "🔍",
+      "native": true
+    },
+    {
+      "file": "src/layouts/WorkbenchLayout.vue",
+      "label": "🤖",
+      "native": true
+    },
+    {
+      "file": "src/layouts/WorkbenchLayout.vue",
+      "label": "⚡",
+      "native": true
+    },
+    {
+      "file": "src/layouts/WorkbenchLayout.vue",
+      "label": "⚙️",
+      "native": true
+    },
+    {
+      "file": "src/layouts/WorkbenchLayout.vue",
+      "label": "👤",
+      "native": true
+    },
+    {
+      "file": "src/layouts/WorkbenchLayout.vue",
+      "label": "+",
+      "native": true
+    },
+    {
+      "file": "src/layouts/WorkbenchLayout.vue",
+      "label": "🔍",
+      "native": true
+    },
+    {
+      "file": "src/layouts/WorkbenchLayout.vue",
+      "label": "📝 编辑",
+      "native": true
+    },
+    {
+      "file": "src/layouts/WorkbenchLayout.vue",
+      "label": "🔗 关系图",
+      "native": true
+    },
+    {
+      "file": "src/layouts/WorkbenchLayout.vue",
+      "label": "📊 数据表",
+      "native": true
+    },
+    {
+      "file": "src/layouts/WorkbenchLayout.vue",
+      "label": "🔧 管线",
+      "native": true
+    },
+    {
+      "file": "src/layouts/WorkbenchLayout.vue",
+      "label": "🔍 检查器",
+      "native": true
+    },
+    {
+      "file": "src/layouts/WorkbenchLayout.vue",
+      "label": "📦 选择器",
+      "native": true
+    },
+    {
+      "file": "src/layouts/WorkbenchLayout.vue",
+      "label": "×",
+      "native": true
+    },
+    {
+      "file": "src/views/DocViewerView.vue",
+      "label": "重试"
+    },
+    {
+      "file": "src/views/DocViewerView.vue",
+      "label": "编辑"
+    },
+    {
+      "file": "src/views/DocViewerView.vue",
+      "label": "保存"
+    },
+    {
+      "file": "src/views/DocViewerView.vue",
+      "label": "取消"
+    },
+    {
+      "file": "src/views/DocViewerView.vue",
+      "label": "重试"
+    },
+    {
+      "file": "src/views/GraphView.vue",
+      "label": "缩小"
+    },
+    {
+      "file": "src/views/GraphView.vue",
+      "label": "适应视图"
+    },
+    {
+      "file": "src/views/GraphView.vue",
+      "label": "重试"
+    },
+    {
+      "file": "src/views/GraphView.vue",
+      "label": "查看文档"
+    },
+    {
+      "file": "src/views/HomeView.vue",
+      "label": "进入工作台 →",
+      "route": "/writing/novels"
+    },
+    {
+      "file": "src/views/HomeView.vue",
+      "label": "去导入",
+      "route": "/import"
+    },
+    {
+      "file": "src/views/HomeView.vue",
+      "label": "刷新"
+    },
+    {
+      "file": "src/views/HomeView.vue",
+      "label": "刷新"
+    },
+    {
+      "file": "src/views/HomeView.vue",
+      "label": "开始创作"
+    },
+    {
+      "file": "src/views/HomeView.vue",
+      "label": "剧情",
+      "route": "/writing/design/"
+    },
+    {
+      "file": "src/views/HomeView.vue",
+      "label": "写作",
+      "route": "/writing/chapter/"
+    },
+    {
+      "file": "src/views/HomeView.vue",
+      "label": "管线",
+      "route": "/writing/pipeline?novel="
+    },
+    {
+      "file": "src/views/HomeView.vue",
+      "label": "查看全部 {{ novels.length }} 部作品 →",
+      "route": "/writing/novels"
+    },
+    {
+      "file": "src/views/HomeView.vue",
+      "label": "全部 →",
+      "route": "/writing/packages"
+    },
+    {
+      "file": "src/views/HomeView.vue",
+      "label": "查看",
+      "route": "/packages/"
+    },
+    {
+      "file": "src/views/PackageDetailView.vue",
+      "label": "验证"
+    },
+    {
+      "file": "src/views/PackageDetailView.vue",
+      "label": "重新解析"
+    },
+    {
+      "file": "src/views/PackageDetailView.vue",
+      "label": "{{ editingMeta ? \"保存\" : \"编辑\" }}"
+    },
+    {
+      "file": "src/views/PackageDetailView.vue",
+      "label": "导出"
+    },
+    {
+      "file": "src/views/PackageDetailView.vue",
+      "label": "同步到 Novel"
+    },
+    {
+      "file": "src/views/PackageDetailView.vue",
+      "label": "无关联 Novel"
+    },
+    {
+      "file": "src/views/PackageDetailView.vue",
+      "label": "删除"
+    },
+    {
+      "file": "src/views/PackageDetailView.vue",
+      "label": "打开概念注册表"
+    },
+    {
+      "file": "src/views/PackageDetailView.vue",
+      "label": "新增维度"
+    },
+    {
+      "file": "src/views/PackageDetailView.vue",
+      "label": "保存"
+    },
+    {
+      "file": "src/views/PackageDetailView.vue",
+      "label": "删除"
+    },
+    {
+      "file": "src/views/PackageDetailView.vue",
+      "label": "取消"
+    },
+    {
+      "file": "src/views/settings/RuleManager.vue",
+      "label": "取消"
+    },
+    {
+      "file": "src/views/settings/RuleManager.vue",
+      "label": "保存"
+    },
+    {
+      "file": "src/views/settings/SkillManager.vue",
+      "label": "取消"
+    },
+    {
+      "file": "src/views/SettingsView.vue",
+      "label": "加载"
+    },
+    {
+      "file": "src/views/subculture/SubcultureLibrary.vue",
+      "label": "取消"
+    },
+    {
+      "file": "src/views/subculture/SubcultureLibrary.vue",
+      "label": "返回选包"
+    },
+    {
+      "file": "src/views/subculture/SubcultureLibrary.vue",
+      "label": "取消"
+    },
+    {
+      "file": "src/views/subculture/SubcultureLibrary.vue",
+      "label": "预览提取结果"
+    },
+    {
+      "file": "src/views/world-builder/WorldBuilderView.vue",
+      "label": "去修复"
+    },
+    {
+      "file": "src/views/world-builder/WorldBuilderView.vue",
+      "label": "下一步"
+    },
+    {
+      "file": "src/views/writing/CastView.vue",
+      "label": "✎ 编辑"
+    },
+    {
+      "file": "src/views/writing/CastView.vue",
+      "label": "卡片"
+    },
+    {
+      "file": "src/views/writing/CastView.vue",
+      "label": "冲突网络"
+    },
+    {
+      "file": "src/views/writing/CastView.vue",
+      "label": "弧光"
+    },
+    {
+      "file": "src/views/writing/CastView.vue",
+      "label": "前往剧情设计",
+      "route": "/writing/design/"
+    },
+    {
+      "file": "src/views/writing/CastView.vue",
+      "label": "加载弧光"
+    },
+    {
+      "file": "src/views/writing/CastView.vue",
+      "label": "+ 新建弧光"
+    },
+    {
+      "file": "src/views/writing/CastView.vue",
+      "label": "创建弧光"
+    },
+    {
+      "file": "src/views/writing/CastView.vue",
+      "label": "✎"
+    },
+    {
+      "file": "src/views/writing/CastView.vue",
+      "label": "删除"
+    },
+    {
+      "file": "src/views/writing/CastView.vue",
+      "label": "AI建议"
+    },
+    {
+      "file": "src/views/writing/CastView.vue",
+      "label": "×"
+    },
+    {
+      "file": "src/views/writing/CastView.vue",
+      "label": "+ 添加事件"
+    },
+    {
+      "file": "src/views/writing/CastView.vue",
+      "label": "保存"
+    },
+    {
+      "file": "src/views/writing/CastView.vue",
+      "label": "取消"
+    },
+    {
+      "file": "src/views/writing/ChapterPlanView.vue",
+      "label": "保存计划"
+    },
+    {
+      "file": "src/views/writing/ChapterRead.vue",
+      "label": "AI 对话"
+    },
+    {
+      "file": "src/views/writing/ChapterRead.vue",
+      "label": "重写"
+    },
+    {
+      "file": "src/views/writing/ChapterRead.vue",
+      "label": "{{ markingMode ? '退出标注' : '审阅标注' }}"
+    },
+    {
+      "file": "src/views/writing/ChapterRead.vue",
+      "label": "编辑"
+    },
+    {
+      "file": "src/views/writing/ChapterRead.vue",
+      "label": "去写这一章"
+    },
+    {
+      "file": "src/views/writing/ChapterRead.vue",
+      "label": "+"
+    },
+    {
+      "file": "src/views/writing/ChapterRead.vue",
+      "label": "x"
+    },
+    {
+      "file": "src/views/writing/ChapterWrite.vue",
+      "label": "搜索章节内容"
+    },
+    {
+      "file": "src/views/writing/ChapterWrite.vue",
+      "label": "角色",
+      "route": "/writing/"
+    },
+    {
+      "file": "src/views/writing/ChapterWrite.vue",
+      "label": "伏笔",
+      "route": "/writing/"
+    },
+    {
+      "file": "src/views/writing/ChapterWrite.vue",
+      "label": "审计",
+      "route": "/writing/"
+    },
+    {
+      "file": "src/views/writing/ChapterWrite.vue",
+      "label": "取消"
+    },
+    {
+      "file": "src/views/writing/ChapterWrite.vue",
+      "label": "{{ showPreview ? '编辑' : '预览' }}"
+    },
+    {
+      "file": "src/views/writing/ChapterWrite.vue",
+      "label": "重置"
+    },
+    {
+      "file": "src/views/writing/ChapterWrite.vue",
+      "label": "保存"
+    },
+    {
+      "file": "src/views/writing/ChapterWrite.vue",
+      "label": "创建第一章"
+    },
+    {
+      "file": "src/views/writing/ChapterWrite.vue",
+      "label": "查看包详情 &rarr;",
+      "route": "/packages/"
+    },
+    {
+      "file": "src/views/writing/ChapterWrite.vue",
+      "label": "{{ showAllTaboos ? '收起' : `展开全部 ${contextData.taboos.length} 条` }}"
+    },
+    {
+      "file": "src/views/writing/ChapterWrite.vue",
+      "label": "评估武戏"
+    },
+    {
+      "file": "src/views/writing/ChapterWrite.vue",
+      "label": "评估文戏"
+    },
+    {
+      "file": "src/views/writing/ChapterWrite.vue",
+      "label": "检查主题"
+    },
+    {
+      "file": "src/views/writing/DesignOverview.vue",
+      "label": "查看亚文化包 &rarr;",
+      "route": "/packages/"
+    },
+    {
+      "file": "src/views/writing/DesignOverview.vue",
+      "label": "保存修改"
+    },
+    {
+      "file": "src/views/writing/DesignOverview.vue",
+      "label": "阅读已写内容"
+    },
+    {
+      "file": "src/views/writing/DesignOverview.vue",
+      "label": "去写这一章"
+    },
+    {
+      "file": "src/views/writing/ForeshadowView.vue",
+      "label": "✎ 编辑"
+    },
+    {
+      "file": "src/views/writing/ForeshadowView.vue",
+      "label": "📊 分布"
+    },
+    {
+      "file": "src/views/writing/ForeshadowView.vue",
+      "label": "🌱 播种计划"
+    },
+    {
+      "file": "src/views/writing/ForeshadowView.vue",
+      "label": "前往剧情设计",
+      "route": "/writing/design/"
+    },
+    {
+      "file": "src/views/writing/ForeshadowView.vue",
+      "label": "前往埋设章节"
+    },
+    {
+      "file": "src/views/writing/ForeshadowView.vue",
+      "label": "前往回收章节"
+    },
+    {
+      "file": "src/views/writing/GlobalAuditView.vue",
+      "label": "全部刷新"
+    },
+    {
+      "file": "src/views/writing/GlobalAuditView.vue",
+      "label": "加载"
+    },
+    {
+      "file": "src/views/writing/GlobalAuditView.vue",
+      "label": "分析涟漪"
+    },
+    {
+      "file": "src/views/writing/NovelManage.vue",
+      "label": "取消"
+    },
+    {
+      "file": "src/views/writing/NovelManage.vue",
+      "label": "确认创建"
+    },
+    {
+      "file": "src/views/writing/NovelManage.vue",
+      "label": "刷新"
+    },
+    {
+      "file": "src/views/writing/NovelManage.vue",
+      "label": "创建第一部 Novel"
+    },
+    {
+      "file": "src/views/writing/NovelManage.vue",
+      "label": "剧情",
+      "route": "/writing/design/"
+    },
+    {
+      "file": "src/views/writing/NovelManage.vue",
+      "label": "写作",
+      "route": "/writing/chapter/"
+    },
+    {
+      "file": "src/views/writing/NovelManage.vue",
+      "label": "管线",
+      "route": "/writing/pipeline?novel="
+    },
+    {
+      "file": "src/views/writing/NovelManage.vue",
+      "label": "删除"
+    },
+    {
+      "file": "src/views/writing/PackageStructure.vue",
+      "label": "✎ 编辑"
+    },
+    {
+      "file": "src/views/writing/PackageStructure.vue",
+      "label": "导入亚文化包",
+      "route": "/import"
+    },
+    {
+      "file": "src/views/writing/PackageStructure.vue",
+      "label": "编辑"
+    },
+    {
+      "file": "src/views/writing/PackageStructure.vue",
+      "label": "保存"
+    },
+    {
+      "file": "src/views/writing/PackageStructure.vue",
+      "label": "取消"
+    },
+    {
+      "file": "src/views/writing/PlotDesign.vue",
+      "label": "✓ 确认并保存"
+    },
+    {
+      "file": "src/views/writing/PlotDesign.vue",
+      "label": "❌ 驳回设计"
+    },
+    {
+      "file": "src/views/writing/PlotDesign.vue",
+      "label": "✎ {{ editMode ? '退出编辑' : '编辑' }}"
+    },
+    {
+      "file": "src/views/writing/PlotDesign.vue",
+      "label": "查看设计产出（大纲 · 角色 · 伏笔）"
+    },
+    {
+      "file": "src/views/writing/PlotDesign.vue",
+      "label": "从第1章开始写作 →"
+    },
+    {
+      "file": "src/views/writing/VolumeDesignView.vue",
+      "label": "上移"
+    }
+  ],
+  "tokens": {
+    "accent": "#4F46E5",
+    "bgBase": "#EEF1F6",
+    "textPrimary": "#111827",
+    "fontMono": "var(--font-mono)",
+    "radiusMd": "10px",
+    "spaceLg": "24px"
+  }
+}
