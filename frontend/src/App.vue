@@ -26,18 +26,17 @@
     <n-dialog-provider>
       <n-message-provider>
       <n-notification-provider>
-        <!-- 写作路由 / 亚文化库路由 → 独立布局（视图自行管理 TopBar/StatusBar） -->
-        <!-- P8.4 (D7): isSubcultureRoute 同级独立布局，避免 n-layout-sider 嵌入破坏两栏 -->
-        <router-view v-if="isWritingRoute || isSubcultureRoute" v-slot="{ Component }">
-          <transition name="page-fade" mode="out-in">
-            <component :is="Component" />
-          </transition>
-        </router-view>
-
-        <!-- 其他路由 → 原有简单布局 -->
-        <n-layout v-else has-sider class="app-layout">
+        <!-- 统一布局：侧边栏始终渲染，写作/亚文化路由下 collapsed -->
+        <n-layout has-sider class="app-layout">
           <!-- ── 侧边栏 ── -->
-          <n-layout-sider bordered collapse-mode="width" :width="220" class="app-sider">
+          <n-layout-sider
+            bordered
+            collapse-mode="width"
+            :collapsed="isWritingRoute || isSubcultureRoute"
+            :collapsed-width="0"
+            :width="220"
+            class="app-sider"
+          >
             <!-- 品牌区 -->
             <div class="app-logo">
               <div class="logo-icon-wrap">
@@ -147,7 +146,7 @@ import api from "./api/client"
 import { computed, h, onMounted, onUnmounted, ref, provide } from "vue"
 import { useRouter, useRoute } from "vue-router"
 import { NIcon, NModal, NButton, NDataTable, darkTheme, type GlobalThemeOverrides, type MenuOption } from "naive-ui"
-import { Package, Settings, Edit, BookOpen, GitBranch, FileText, Columns3, Sun, Moon, RefreshCw, Globe, CheckCircle, Activity, BarChart3, Lock, Monitor, Layers, Users, Eye, ShieldAlert, Upload, Play, Home, Wrench } from "lucide-vue-next"
+import { Package, Settings, Edit, BookOpen, GitBranch, FileText, Sun, Moon, RefreshCw, Globe, Monitor, Layers, Users, Eye, ShieldAlert, Upload, Play, Home, Wrench } from "lucide-vue-next"
 import { useUIStore } from "./stores/ui"
 import { useAppStore } from "./stores/app"
 import { NAIVE_DENSITY_BASE } from "./design/layoutDensity"
@@ -159,7 +158,13 @@ const route = useRoute()
 const ui = useUIStore()
 const appStore = useAppStore()
 
-const currentRoute = computed(() => route.path)
+const currentRoute = computed(() => {
+  const path = route.path
+  // 子路由匹配父路径用于菜单高亮 (如 /settings/rules → /settings)
+  const parentKeys = ["/", "/workbench-unified", "/subculture-library", "/world-builder", "/settings"]
+  const match = parentKeys.find(k => path === k || path.startsWith(k + "/"))
+  return match || path
+})
 const isWritingRoute = computed(() => route.path.startsWith("/writing"))
 // P8.4 (D7, spec L4-211 scenario "顶栏全局导航剥离"): 亚文化库路由走独立布局，
 // 不渲染 n-layout-sider，由 SubcultureTopBar 自管顶栏。
@@ -252,31 +257,6 @@ const themeOverrides = computed<GlobalThemeOverrides>(() => {
   }
 })
 
-// ── 门禁状态徽章 ──
-const GATE_ICONS: Record<string, any> = {
-  PASS: CheckCircle,
-  CONDITIONAL: Activity,
-  FAIL: BarChart3,
-  LOCKED: Lock,
-} as const
-
-const GATE_COLORS: Record<string, string> = {
-  PASS: "var(--shuxia-success)",
-  CONDITIONAL: "var(--shuxia-warning)",
-  FAIL: "var(--shuxia-error)",
-  LOCKED: "var(--shuxia-text-muted)",
-} as const
-
-function renderMenuLabel(label: string, gateStatus?: string) {
-  if (!gateStatus) return label
-  const icon = GATE_ICONS[gateStatus]
-  const color = GATE_COLORS[gateStatus] || "var(--shuxia-text-muted)"
-  return () => h("span", { class: "menu-label-with-gate" }, [
-    h("span", { class: "menu-label-text" }, label),
-    icon ? h(NIcon, { size: 13, color, class: "menu-gate-badge" }, { default: () => h(icon) }) : null,
-  ])
-}
-
 // ponytail: B01 修复 — 用 MenuOption.onClick 替代 @update:value
 // 触发条件: Naive UI 2.44 n-menu 的 click 行为与 @update:value 解耦（不触发事件）
 // 详见 docs/validation-reports/04-23-ui-ux-validation-2026-06-26.md B01
@@ -285,7 +265,8 @@ function renderMenuLabel(label: string, gateStatus?: string) {
 const menuOptions: MenuOption[] = [
   { label: "首页", key: "/", icon: renderIcon(Package), onClick: () => navigate("/") },
   { label: "工作台", key: "/workbench-unified", icon: renderIcon(Monitor), onClick: () => navigate("/workbench-unified") },
-  { label: "亚文化包", key: "/writing/packages", icon: renderIcon(FileText), onClick: () => navigate("/writing/packages") },
+  { label: "亚文化库", key: "/subculture-library", icon: renderIcon(Globe), onClick: () => navigate("/subculture-library") },
+  { label: "世界构建", key: "/world-builder", icon: renderIcon(Edit), onClick: () => navigate("/world-builder") },
   { label: "设置", key: "/settings", icon: renderIcon(Settings), onClick: () => navigate("/settings") },
 ]
 

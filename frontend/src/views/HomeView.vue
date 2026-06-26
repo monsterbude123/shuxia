@@ -100,6 +100,11 @@
               <n-empty v-else description="暂无文档" size="small" />
             </div>
           </n-collapse-transition>
+          <div class="pkg-card-footer">
+            <n-button text size="tiny" type="primary" @click.stop="router.push(`/packages/${pkg.id}`)">
+              查看详情 →
+            </n-button>
+          </div>
         </n-card>
       </div>
     </section>
@@ -591,6 +596,7 @@ onMounted(() => { loadStats(); loadNovels(); pkgStore.fetchPackages() })
 .pkg-name { font-size: 14px; font-weight: 600; }
 .pkg-actions { display: flex; gap: 4px; padding-top: 6px; border-top: 1px solid var(--shuxia-divider); margin-top: 4px; }
 .pkg-desc { font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pkg-card-footer { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--shuxia-divider); }
 
 /* R2+R3: 世界观包展开 → 文档清单 */
 .pkg-docs-list { margin-top: 8px; border-top: 1px solid var(--shuxia-divider); padding-top: 8px; }

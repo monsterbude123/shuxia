@@ -61,9 +61,8 @@ function openCmdPalette() {
 const workspaceOptions = [
   { label: '亚文化工作区', key: '/subculture-library' },
   { label: '首页', key: '/' },
-  { label: '创作流水线', key: '/pipeline' },
-  { label: '工作台', key: '/writing' },
-  { label: '亚文化包', key: '/packages' },
+  { label: '创作流水线', key: '/writing/pipeline' },
+  { label: '工作台', key: '/workbench-unified' },
   { label: '设置', key: '/settings' },
 ]
 

@@ -103,3 +103,6 @@ Desktop.ini
 
 .agent.pid
 .agent.state.json
+
+.reasonix
+reasonix.toml
