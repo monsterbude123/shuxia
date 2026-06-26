@@ -2,8 +2,13 @@
   <div class="dwr-root">
     <header class="dwr-topbar">
       <span class="dwr-title">写作工作台</span>
-      <span class="dwr-novel-id">{{ novelId }}</span>
-      <n-button text size="small" @click="router.push('/writing/' + novelId + '/home')">写作概览</n-button>
+      <span class="dwr-novel-id">{{ novelTitle || '请选择作品' }}</span>
+      <n-button
+        v-if="novelId"
+        text
+        size="small"
+        @click="router.push('/writing/' + novelId + '/home')"
+      >写作概览</n-button>
       <div class="dwr-spacer" />
       <WorkbenchModeSwitch />
     </header>
@@ -15,18 +20,28 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NButton } from 'naive-ui'
 import { useWorkbenchMode } from '@/composables/useWorkbenchMode'
 import WorkbenchModeSwitch from '@/components/layout/WorkbenchModeSwitch.vue'
 import ConvenienceWritingView from '@/views/writing/ConvenienceWritingView.vue'
 import WorkbenchLayoutUnified from '@/layouts/WorkbenchLayoutUnified.vue'
+import * as writingApi from '@/api/writing'
 
 const route = useRoute()
 const router = useRouter()
 const { currentMode } = useWorkbenchMode()
 const novelId = computed(() => route.params.novelId as string)
+const novelTitle = ref('')
+
+onMounted(async () => {
+  if (!novelId.value) return
+  try {
+    const { data } = await writingApi.getNovelContext(novelId.value)
+    novelTitle.value = data?.title || ''
+  } catch { /* silent — fallback to '请选择作品' */ }
+})
 </script>
 
 <style scoped>

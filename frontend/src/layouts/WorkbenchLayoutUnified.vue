@@ -10,7 +10,7 @@
         <div class="titlebar-center">
           <div class="mode-tabs">
             <button
-              v-for="mode in modes"
+              v-for="mode in visibleModes"
               :key="mode.id"
               class="mode-tab"
               :class="{ active: activeMode === mode.id }"
@@ -20,6 +20,7 @@
               <span class="mode-label">{{ mode.label }}</span>
             </button>
           </div>
+          <WorkbenchModeSwitch />
         </div>
         <div class="titlebar-right">
           <n-dropdown
@@ -33,9 +34,9 @@
               <span class="model-arrow">▾</span>
             </button>
           </n-dropdown>
-          <button class="titlebar-ctrl" title="最小化" @click="minimizeWindow">─</button>
-          <button class="titlebar-ctrl" title="最大化" @click="maximizeWindow">□</button>
-          <button class="titlebar-ctrl titlebar-close" title="关闭" @click="closeWindow"></button>
+          <button class="titlebar-ctrl" title="最小化" aria-label="最小化" @click="minimizeWindow"><Minus :size="14" /></button>
+          <button class="titlebar-ctrl" title="最大化" aria-label="最大化" @click="maximizeWindow"><Square :size="12" /></button>
+          <button class="titlebar-ctrl titlebar-close" title="关闭" aria-label="关闭" @click="closeWindow"><X :size="14" /></button>
         </div>
       </header>
 
@@ -49,104 +50,121 @@
           @select-task="selectTask"
           @create-task="createNewTask"
           @resize="(e: MouseEvent) => startResize('taskPanel', 1, 200, 400, e)"
+          @toggle="panelVisibility.taskPanel = !panelVisibility.taskPanel"
         />
 
         <!-- ── 中间区域：AgentChat + Editor ── -->
         <main class="unified-center">
           <!-- AgentChat 面板 -->
-          <Transition name="panel-slide">
-            <div
-              v-if="panelVisibility.agentChat"
-              class="agent-group"
-              :class="{ 'agent-fullwidth': activeMode === 'agent' }"
+          <div
+            class="agent-group"
+            :class="{ 'agent-fullwidth': activeMode === 'agent' }"
+          >
+            <aside
+              class="agent-chat"
+              :style="activeMode === 'agent' ? {} : { width: panelWidths.agentChat + 'px' }"
             >
-              <aside
-                class="agent-chat"
-                :style="activeMode === 'agent' ? {} : { width: panelWidths.agentChat + 'px' }"
-              >
-                <div class="panel-header">
-                  <div class="agent-tabs">
-                    <button
-                      class="agent-tab"
-                      :class="{ active: agentTab === 'chat' }"
-                      @click="agentTab = 'chat'"
-                    >💬 Chat</button>
-                    <button
-                      class="agent-tab"
-                      :class="{ active: agentTab === 'builder' }"
-                      @click="agentTab = 'builder'"
-                    >📋 Builder</button>
-                  </div>
+              <div class="panel-header">
+                <div class="agent-tabs">
+                  <button
+                    class="agent-tab"
+                    :class="{ active: agentTab === 'chat' }"
+                    @click="agentTab = 'chat'"
+                  >💬 Chat</button>
+                  <button
+                    class="agent-tab"
+                    :class="{ active: agentTab === 'builder' }"
+                    @click="agentTab = 'builder'"
+                  >📋 Builder</button>
                 </div>
-                <div class="agent-content">
-                  <TaskPanelChat
-                    v-if="agentTab === 'chat'"
-                    @diff-accept="onDiffAccept"
-                    @diff-reject="onDiffReject"
-                    @diff-ask="onDiffAsk"
-                  />
-                  <TaskPanelBuilder v-else />
-                </div>
-              </aside>
-              <div
-                v-if="activeMode !== 'agent'"
-                class="resize-handle resize-handle--agent"
-                @mousedown="startResize('agentChat', 1, 240, 480, $event)"
-              />
-            </div>
-          </Transition>
+                <PanelHeaderCollapse
+                  :collapsed="!panelVisibility.agentChat"
+                  title="Chat"
+                  side="left"
+                  @toggle="panelVisibility.agentChat = !panelVisibility.agentChat"
+                />
+              </div>
+              <div v-show="panelVisibility.agentChat" class="agent-content">
+                <TaskPanelChat
+                  v-if="agentTab === 'chat'"
+                  @diff-accept="onDiffAccept"
+                  @diff-reject="onDiffReject"
+                  @diff-ask="onDiffAsk"
+                />
+                <TaskPanelBuilder v-else />
+              </div>
+            </aside>
+            <div
+              v-if="activeMode !== 'agent'"
+              class="resize-handle resize-handle--agent"
+              @mousedown="startResize('agentChat', 1, 240, 480, $event)"
+            />
+          </div>
 
           <!-- Editor 区域 -->
-          <Transition name="panel-slide">
-            <div
-              v-if="panelVisibility.editor"
-              class="editor-area"
-              :class="{
-                'editor-fullwidth': activeMode === 'doc' || activeMode === 'code',
-                'settings-mode': activeMode === 'settings',
-              }"
-            >
-              <!-- 设置模式 -->
-              <div v-if="activeMode === 'settings'" class="settings-panel">
-                <div class="settings-tabs">
-                  <button
-                    class="settings-tab"
-                    :class="{ active: settingsTab === 'general' }"
-                    @click="settingsTab = 'general'"
-                  >⚙ 常规</button>
-                  <button
-                    class="settings-tab"
-                    :class="{ active: settingsTab === 'rules' }"
-                    @click="settingsTab = 'rules'"
-                  >📜 规则</button>
-                </div>
-                <div class="settings-tab-content">
-                  <SettingsView v-if="settingsTab === 'general'" />
-                  <RuleManager v-else />
-                </div>
-              </div>
-              <!-- 编辑器模式 -->
-              <template v-else>
-                <TabBar
-                  @select="handleTabSelect"
-                  @close="handleTabClose"
-                  @close-others="handleTabCloseOthers"
-                  @close-right="handleTabCloseRight"
-                  @switch-view="handleTabSwitchView"
-                />
-                <div class="editor-content-wrap">
-                  <EditorView v-if="activeView === 'editor'" :novel-id="novelId" />
-                  <GraphView v-else-if="activeView === 'graph'" />
-                  <TableView v-else-if="activeView === 'table'" />
-                  <PipelineView v-else-if="activeView === 'pipeline'" :novel-id="novelId" :chapter-number="activeChapterNum" />
-                </div>
-              </template>
+          <div
+            class="editor-area"
+            :class="{
+              'editor-fullwidth': activeMode === 'doc',
+              'settings-mode': activeMode === 'settings',
+            }"
+          >
+            <!-- 编辑器模式面板头 -->
+            <div v-if="activeMode !== 'doc' && activeMode !== 'settings'" class="panel-header">
+              <span class="panel-title">编辑器</span>
+              <PanelHeaderCollapse
+                :collapsed="!panelVisibility.editor"
+                title="编辑器"
+                side="left"
+                @toggle="panelVisibility.editor = !panelVisibility.editor"
+              />
             </div>
-          </Transition>
+            <!-- 文档浏览模式 -->
+            <DocBrowserView v-if="activeMode === 'doc'" />
+            <!-- 设置模式 -->
+            <div v-else-if="activeMode === 'settings'" class="settings-panel">
+              <div class="settings-tabs">
+                <button
+                  class="settings-tab"
+                  :class="{ active: settingsTab === 'general' }"
+                  @click="settingsTab = 'general'"
+                >⚙ 常规</button>
+                <button
+                  class="settings-tab"
+                  :class="{ active: settingsTab === 'rules' }"
+                  @click="settingsTab = 'rules'"
+                >📜 规则</button>
+              </div>
+              <div class="settings-tab-content">
+                <SettingsView v-if="settingsTab === 'general'" />
+                <RuleManager v-else />
+              </div>
+            </div>
+            <!-- 编辑器模式 -->
+            <template v-else>
+              <TabBar
+                @select="handleTabSelect"
+                @close="handleTabClose"
+                @close-others="handleTabCloseOthers"
+                @close-right="handleTabCloseRight"
+                @switch-view="handleTabSwitchView"
+              />
+              <div v-show="panelVisibility.editor" class="editor-content-wrap">
+                <EditorView v-if="activeView === 'editor'" :novel-id="novelId" />
+                <GraphView v-else-if="activeView === 'graph'" />
+                <TableView v-else-if="activeView === 'table'" />
+                <PipelineView v-else-if="activeView === 'pipeline'" :novel-id="novelId" :chapter-number="activeChapterNum" />
+              </div>
+            </template>
+          </div>
         </main>
 
         <!-- ── 右侧切换面板 ── -->
+        <AgentInspector
+          v-if="activeMode === 'agent'"
+        />
         <WorkbenchRightPanel
+          v-else
           :visible="panelVisibility.rightPanel"
           :panel-width="panelWidths.rightPanel"
           :novel-id="novelId"
@@ -157,6 +175,7 @@
           @resize="(e: MouseEvent) => startResize('rightPanel', -1, 200, 400, e)"
           @inspector-regenerate="onInspectorRegenerate"
           @inspector-snapshot="onInspectorSnapshot"
+          @toggle="panelVisibility.rightPanel = !panelVisibility.rightPanel"
         />
       </div>
 
@@ -214,7 +233,13 @@ import RuleManager from '../views/settings/RuleManager.vue'
 import WorkbenchLeftPanel from '../components/workbench/WorkbenchLeftPanel.vue'
 import WorkbenchRightPanel from '../components/workbench/WorkbenchRightPanel.vue'
 import WorkbenchBottomPanel from '../components/workbench/WorkbenchBottomPanel.vue'
+import AgentInspector from '../components/workbench/AgentInspector.vue'
+import DocBrowserView from '../views/workbench/DocBrowserView.vue'
+import PanelHeaderCollapse from '../components/common/PanelHeaderCollapse.vue'
+import { Minus, Square, X } from 'lucide-vue-next'
 import { getSuggestions, type WritingSuggestion } from '../api/writing'
+import { useWorkbenchMode } from '@/composables/useWorkbenchMode'
+import WorkbenchModeSwitch from '@/components/layout/WorkbenchModeSwitch.vue'
 
 // ── 路由 / Store ──
 const route = useRoute()
@@ -226,7 +251,7 @@ const tabStore = useTabStore()
 const projectName = computed(() => novelId.value ? `ShuXia · ${novelId.value}` : 'ShuXia')
 
 // ── 模型路由 ──
-const { availableModels, effectiveModelId, setGlobalDefault } = useModelRouter()
+const { availableModels, effectiveModelId, setGlobalDefault, loadModelsFromServer } = useModelRouter()
 const modelOptions = computed(() =>
   availableModels.value.map((m) => ({
     label: `${m.name} (${m.provider})`,
@@ -243,7 +268,7 @@ function handleModelSelect(key: string) {
 }
 
 // ── ModeTabs ──
-type WorkbenchMode = 'follow' | 'agent' | 'editor' | 'code' | 'doc' | 'settings' | 'terminal'
+type WorkbenchMode = 'follow' | 'agent' | 'editor' | 'doc' | 'settings' | 'terminal'
 interface ModeDef {
   id: WorkbenchMode
   label: string
@@ -253,12 +278,20 @@ const modes: ModeDef[] = [
   { id: 'follow', label: '实时跟随', icon: '' },
   { id: 'agent', label: '智能体', icon: '🤖' },
   { id: 'editor', label: '编辑器', icon: '📝' },
-  { id: 'code', label: '代码', icon: '💻' },
   { id: 'doc', label: '文档', icon: '📖' },
   { id: 'settings', label: '设置', icon: '⚙' },
   { id: 'terminal', label: '终端', icon: '⌨' },
 ]
 const activeMode = ref<WorkbenchMode>('follow')
+
+// ── 工作台模式（便利/专家） ──
+const workbenchMode = useWorkbenchMode()
+const visibleModes = computed(() => {
+  if (workbenchMode.currentMode.value === 'convenience') {
+    return modes.filter(m => ['follow', 'editor', 'doc', 'settings'].includes(m.id))
+  }
+  return modes
+})
 
 // ── 面板可见性与宽度 ──
 interface PanelVisibility {
@@ -267,6 +300,7 @@ interface PanelVisibility {
   editor: boolean
   rightPanel: boolean
   bottomPanel: boolean
+  agentInspector: boolean
 }
 interface PanelWidths {
   taskPanel: number
@@ -294,6 +328,7 @@ function loadWidths(): PanelWidths {
 
 const defaultVisibility: PanelVisibility = {
   taskPanel: true, agentChat: true, editor: true, rightPanel: true, bottomPanel: true,
+  agentInspector: true,
 }
 const defaultWidths: PanelWidths = { taskPanel: 260, agentChat: 320, rightPanel: 260 }
 
@@ -311,26 +346,23 @@ function switchMode(mode: WorkbenchMode) {
   activeMode.value = mode
   switch (mode) {
     case 'follow':
-      panelVisibility.value = { taskPanel: true, agentChat: true, editor: true, rightPanel: true, bottomPanel: true }
+      panelVisibility.value = { taskPanel: true, agentChat: true, editor: true, rightPanel: true, bottomPanel: true, agentInspector: false }
       bottomPanelCollapsed.value = false
       break
     case 'agent':
-      panelVisibility.value = { taskPanel: true, agentChat: true, editor: false, rightPanel: false, bottomPanel: true }
+      panelVisibility.value = { taskPanel: true, agentChat: true, editor: false, rightPanel: true, bottomPanel: true, agentInspector: true }
       break
     case 'editor':
-      panelVisibility.value = { taskPanel: false, agentChat: true, editor: true, rightPanel: true, bottomPanel: true }
-      break
-    case 'code':
-      panelVisibility.value = { taskPanel: false, agentChat: false, editor: true, rightPanel: false, bottomPanel: true }
+      panelVisibility.value = { taskPanel: false, agentChat: true, editor: true, rightPanel: true, bottomPanel: true, agentInspector: false }
       break
     case 'doc':
-      panelVisibility.value = { taskPanel: false, agentChat: false, editor: true, rightPanel: false, bottomPanel: true }
+      panelVisibility.value = { taskPanel: false, agentChat: false, editor: true, rightPanel: false, bottomPanel: true, agentInspector: false }
       break
     case 'settings':
-      panelVisibility.value = { taskPanel: false, agentChat: false, editor: true, rightPanel: false, bottomPanel: false }
+      panelVisibility.value = { taskPanel: false, agentChat: false, editor: true, rightPanel: false, bottomPanel: false, agentInspector: false }
       break
     case 'terminal':
-      panelVisibility.value = { taskPanel: false, agentChat: false, editor: false, rightPanel: false, bottomPanel: true }
+      panelVisibility.value = { taskPanel: false, agentChat: false, editor: false, rightPanel: false, bottomPanel: true, agentInspector: false }
       bottomPanelCollapsed.value = false
       break
   }
@@ -349,7 +381,7 @@ function selectTask(taskId: string) { taskPanelStore.activeTaskId = taskId }
 function createNewTask() {
   agentTab.value = 'builder'
   panelVisibility.value.agentChat = true
-  if (activeMode.value === 'code' || activeMode.value === 'doc' || activeMode.value === 'terminal') {
+  if (activeMode.value === 'doc' || activeMode.value === 'terminal') {
     switchMode('follow')
   }
 }
@@ -504,6 +536,7 @@ watch(novelId, (id) => {
 onMounted(() => {
   prevTheme.value = document.documentElement.getAttribute('data-theme')
   document.documentElement.setAttribute('data-theme', 'dark')
+  loadModelsFromServer()
 })
 onUnmounted(() => {
   if (prevTheme.value) {

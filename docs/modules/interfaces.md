@@ -66,7 +66,9 @@
 | PUT | `/api/writing/{novel_id}/trails/{id}` | 更新动线 | ❌ |
 | DELETE | `/api/writing/{novel_id}/trails/{id}` | 删除动线 | ❌ |
 
-### 亚文化管理（15 端点）
+### 亚文化管理（24 端点，v0.9 扩展）
+
+#### 包/文档管理（15 端点）
 
 | 方法 | 路径 | 功能 | 状态 |
 |------|------|------|------|
@@ -85,6 +87,150 @@
 | POST | `/api/packages/{id}/validate` | 完整性验证 | ✅ |
 | GET | `/api/packages/{id}/validate` | 获取验证报告 | ✅ |
 | GET | `/api/packages/{id}/graph` | 依赖图数据 | ✅ |
+
+#### 亚文化库 CRUD（4 端点，`/api/v1/subculture-library` 前缀）
+
+| 方法 | 路径 | 功能 | 状态 |
+|------|------|------|------|
+| GET | `/api/v1/subculture-library` | 库列表（支持 `type` 过滤）| ✅ v0.6 |
+| POST | `/api/v1/subculture-library` | 创建库条目（手工） | ✅ v0.6 |
+| GET | `/api/v1/subculture-library/{item_id}` | 获取单条 | ✅ v0.6 |
+| PUT | `/api/v1/subculture-library/{item_id}` | 更新条目 | ✅ v0.6 |
+| DELETE | `/api/v1/subculture-library/{item_id}` | 删除条目 | ✅ v0.6 |
+| POST | `/api/v1/subculture-library/extract` | 从包提取（body 形式 `{"package_id": "..."}`，D2 双层存储）| ✅ v0.9 (D2) |
+
+> **新字段说明**（v0.9 D1）：库条目响应中新增 `source_doc_file` 字段（TEXT，可空）。表级首文件，用于"查看原文"快速入口。手工条目为 NULL。
+
+#### 亚文化 v1 API（5 端点，`/api/v1/subculture` 前缀，v0.9 新增，design.md §3.3）
+
+| 方法 | 路径 | 功能 | 状态 |
+|------|------|------|------|
+| POST | `/api/v1/subculture/extract/{package_id}` | 从包提取（路径参数形式，D7 串行流程用，body 形式的别名） | ✅ D7 |
+| GET | `/api/v1/subculture/entries/{entry_id}/source` | 获取 entry 原文（spec subculture-source-tracing scenario 4-5） | ✅ |
+| GET | `/api/v1/subculture/entries/{entry_id}/diff` | 获取解析对比数据（spec parse-diff-view scenario 1-3） | ✅ |
+| POST | `/api/v1/subculture/packages/{package_id}/reparse` | 重解析含库同步（spec reparse-library-sync scenario 5） | ✅ D3 |
+| GET | `/api/v1/subculture/library` | 库列表（支持 `package_id` + `source_doc_file` 过滤，D8 反向跳转）| ✅ D8 |
+
+**路由注册**（`backend/main.py:52,55`）：
+```python
+from interfaces.api.v1.subculture import router as subculture_router
+from interfaces.api.v1.subculture import subculture_api_router
+
+app.include_router(subculture_router)       # /api/v1/subculture-library
+app.include_router(subculture_api_router)   # /api/v1/subculture (NEW v0.9)
+```
+
+##### POST /api/v1/subculture/extract/{package_id}（design.md §3.3.1）
+
+**请求**：路径参数 `package_id: str`
+
+**响应 200**：
+```json
+{
+  "package_id": "pkg-001",
+  "extracted": [{"type": "style", "name": "赛博朋克2077 · style", "entries": 3, "skipped": false}],
+  "created_count": 1
+}
+```
+
+**错误**：404 Package not found（`EntityNotFoundError`）
+
+**实现**：`interfaces/api/v1/subculture.py::extract_library_by_path` → `library_sync_service.extract_library_inner`
+
+##### GET /api/v1/subculture/entries/{entry_id}/source（design.md §3.3.2）
+
+**请求**：路径参数 `entry_id: str`
+
+**响应 200（原文存在）**：
+```json
+{
+  "entry_id": "item-abc",
+  "source_doc_file": "yiuti.md",
+  "source_package_id": "pkg-001",
+  "content": "# 义体改造\n赛博精神病...",
+  "exists": true
+}
+```
+
+**响应 200（原文已删除或手工条目）**：
+```json
+{"entry_id": "item-abc", "source_doc_file": "gone.md", "exists": false}
+```
+
+**错误**：404 Entry not found
+
+**实现**：`interfaces/api/v1/subculture.py::get_entry_source`
+
+##### GET /api/v1/subculture/entries/{entry_id}/diff（design.md §3.3.3）
+
+**请求**：路径参数 `entry_id: str`
+
+**响应 200**：
+```json
+{
+  "entry_id": "item-abc",
+  "source_doc_file": "yiuti.md",
+  "raw_markdown": "# 义体改造\n赛博精神病...",
+  "parsed": {
+    "title": "义体改造",
+    "category": "style",
+    "description": "赛博精神病...",
+    "load_triggers": ["义体", "精神病"]
+  },
+  "referenced_count": 2
+}
+```
+
+**空态**：手工条目（`source_doc_file IS NULL`）或原文已删除 → `raw_markdown=null`，`parsed` 字段全 null，`referenced_count=0`
+
+**实现**：`interfaces/api/v1/subculture.py::get_entry_diff`，`referenced_count` = `COUNT(subculture_library WHERE source_doc_file=该 entry 的 file)`
+
+##### POST /api/v1/subculture/packages/{package_id}/reparse（design.md §3.3.4）
+
+**请求**：路径参数 `package_id: str`
+
+**响应 200**：
+```json
+{
+  "success": true,
+  "reclassified": 3,        // 兼容旧前端
+  "total": 5,               // 兼容旧前端
+  "updated_docs": 3,        // D3 新增：documents.category 实际更新行数
+  "deleted_items": 1,       // D3 新增：删除的 extract 产生条目数
+  "created_items": 1        // D3 新增：重建的新条目数
+}
+```
+
+**错误**：404 Package not found；500 reparse 同步事务失败（事务已 ROLLBACK）
+
+**实现**：`interfaces/api/v1/subculture.py::reparse_package_alias` 委托给 `subculture/routers/packages.py::api_reparse_package`（共享同一 handler，事务边界在 packages.py 行 178-199）
+
+##### GET /api/v1/subculture/library（design.md §3.3.5）
+
+**请求**：query 参数（均可选）
+- `package_id: str` — 按 `source_package_id` 过滤
+- `source_doc_file: str` — 按 `source_doc_file` 过滤（spec L1-050 scenario 6 反向跳转用）
+
+**响应 200**：
+```json
+{
+  "items": [
+    {
+      "id": "item-abc",
+      "type": "style",
+      "name": "赛博朋克2077 · style",
+      "source_package_id": "pkg-001",
+      "source_doc_file": "yiuti.md",
+      "tags": ["style"],
+      "content": {"entries": [{"key": "义体改造", "value": "...", "source_doc_file": "yiuti.md"}]},
+      "created_at": "2026-06-26T10:00:00Z"
+    }
+  ],
+  "total": 1
+}
+```
+
+**实现**：`interfaces/api/v1/subculture.py::list_library_v1`
 
 ### 全局能力（5 端点，v0.6+）
 
@@ -171,6 +317,7 @@ axios 错误
 
 | 日期 | 版本 | 变更 |
 |------|------|------|
+| 2026-06-26 | v0.9 | 06-26-subculture-ux-refactor DOC SYNC：亚文化管理小节拆为 3 子表（包/文档 15 + 库 CRUD 6 + v1 API 5）；新增 5 个 `/api/v1/subculture` 端点签名（design.md §3.3）；标注库条目响应新增 `source_doc_file` 字段（D1）；标注 reparse 响应新增三计数字段 `updated_docs`/`deleted_items`/`created_items`（D3）|
 | 2026-06-25 | v0.8 | 04-22 工作台整合：新增 `POST /execute`（Orchestrator SSE）和 `POST /inline-edit` 端点 |
 | 2026-06-24 | v0.7 | 新增诊断反馈系统章节（前后端诊断链路 + 关键文件清单 + 测试覆盖） |
 | 2026-06-23 | v0.6 | 初始创建：从 SDD 缺口扫描补全接口层模块文档，含 65+ 端点全览 |

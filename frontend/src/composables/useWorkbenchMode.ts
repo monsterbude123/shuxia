@@ -1,4 +1,5 @@
 import { ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 export type WorkbenchMode = 'convenience' | 'expert'
 
@@ -35,13 +36,47 @@ watch(currentMode, (val) => {
   localStorage.setItem(STORAGE_KEY, val)
 })
 
+/**
+ * 同步路由到当前 mode。
+ * 必须在组件 setup 阶段调用（useRoute/useRouter 的约束）。
+ *
+ * 路由同步规则：
+ * - /workbench-unified 切到 convenience → 跳到 /writing/:novelId（无 novelId 则不跳）
+ * - /writing/chapter/:novelId → 章节编辑器是便利模式专用，切到 expert 时只切 ref 不跳路由
+ * - /writing/:novelId → 同路由切组件，由 DynamicWorkbenchRouter 监听 currentMode
+ * - 其他路由 → 不跳
+ */
+function syncRoute(router: ReturnType<typeof useRouter>, path: string, novelId: string, mode: WorkbenchMode) {
+  // /workbench-unified → 切到便利模式时跳到 /writing/:novelId
+  if (path === '/workbench-unified' && mode === 'convenience' && novelId) {
+    router.push(`/writing/${novelId}`)
+    return
+  }
+
+  // /writing/chapter/:novelId（章节编辑器）→ 不跳路由（便利模式专用）
+  if (path.startsWith('/writing/chapter/')) {
+    return
+  }
+
+  // /writing/:novelId → 同路由切组件，不跳转
+  if (path.match(/^\/writing\/[^/]+$/)) {
+    return
+  }
+}
+
 export function useWorkbenchMode() {
+  const route = useRoute()
+  const router = useRouter()
+
   function toggleMode() {
-    currentMode.value = currentMode.value === 'convenience' ? 'expert' : 'convenience'
+    const next = currentMode.value === 'convenience' ? 'expert' : 'convenience'
+    currentMode.value = next
+    syncRoute(router, route.path, route.params.novelId as string, next)
   }
 
   function setMode(mode: WorkbenchMode) {
     currentMode.value = mode
+    syncRoute(router, route.path, route.params.novelId as string, mode)
   }
 
   return { currentMode, toggleMode, setMode }

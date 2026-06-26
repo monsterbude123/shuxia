@@ -18,10 +18,6 @@
         <n-tag v-if="pipelineStatus === 'running'" size="small" type="warning" :bordered="false"><n-spin :size="12" /> 运行中</n-tag>
         <n-tag v-else-if="pipelineStatus === 'review'" size="small" type="info" :bordered="false">待审阅</n-tag>
         <n-tag v-else-if="writing || streaming" size="small" type="warning" :bordered="false">写作中</n-tag>
-        <n-switch v-model:value="workMode" checked-value="managed" unchecked-value="assisted" size="small">
-          <template #unchecked>辅助</template>
-          <template #checked>托管</template>
-        </n-switch>
         <n-button size="small" quaternary @click="searchOpen = true" title="搜索章节内容">
           <template #icon><n-icon :size="15"><SearchIcon /></n-icon></template>
         </n-button>
@@ -107,17 +103,15 @@
                   <div class="cw-editor-toolbar">
                     <div class="cw-editor-toolbar-left">
                       <n-button-group size="tiny">
-                        <n-button @click="prevChapter" :disabled="!canPrev" quaternary><template #icon><n-icon :size="14"><ChevronLeft /></n-icon></template></n-button>
-                        <n-button @click="nextChapter" :disabled="!canNext" quaternary><template #icon><n-icon :size="14"><ChevronRight /></n-icon></template></n-button>
+                        <n-button @click="prevChapter" :disabled="!canPrev" quaternary aria-label="上一章"><template #icon><n-icon :size="14"><ChevronLeft /></n-icon></template></n-button>
+                        <n-button @click="nextChapter" :disabled="!canNext" quaternary aria-label="下一章"><template #icon><n-icon :size="14"><ChevronRight /></n-icon></template></n-button>
+                        <n-button @click="showPreview=!showPreview" quaternary :aria-label="showPreview ? '切换到编辑' : '切换到预览'">{{ showPreview ? '编辑' : '预览' }}</n-button>
+                        <n-button @click="resetEditor" :disabled="!hasChanges" quaternary aria-label="重置编辑内容">重置</n-button>
+                        <n-button @click="saveEditor()" :loading="saving" :disabled="!hasChanges" type="primary" aria-label="保存章节">保存</n-button>
                       </n-button-group>
                       <n-divider vertical />
                       <n-tag size="small" :bordered="false" type="info">{{ fmtWords(currentDraft.length) }} 字</n-tag>
                       <n-tag size="small" :bordered="false" :type="saveStatus === 'saved' ? 'success' : saveStatus === 'saving' ? 'warning' : 'error'" round>{{ saveStatusText }}</n-tag>
-                    </div>
-                    <div class="cw-editor-toolbar-right">
-                      <n-button size="tiny" @click="showPreview=!showPreview" quaternary>{{ showPreview ? '编辑' : '预览' }}</n-button>
-                      <n-button size="tiny" @click="resetEditor" :disabled="!hasChanges" quaternary>重置</n-button>
-                      <n-button size="tiny" type="primary" @click="saveEditor()" :loading="saving" :disabled="!hasChanges">保存</n-button>
                     </div>
                   </div>
                   <div v-if="showPreview" class="cw-preview" v-html="sanitizedPreviewHtml" />
@@ -322,6 +316,10 @@ const chapterWordCounts = ref<Record<number, number>>({})
 
 const workMode = ref<'assisted' | 'managed'>('assisted')
 const pipelineStatus = ref<'idle' | 'running' | 'review' | 'done'>('idle')
+
+// workMode 状态保留供未来托管模式扩展使用
+// 当前 UI 不暴露切换控件（曾因 dead control 移除 toggle，见 06-27 修复 B03）
+void workMode
 
 // ── 评估状态 ──
 const combatScoreResult = ref<any>(null)

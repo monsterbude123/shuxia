@@ -292,16 +292,60 @@ def is_in_cooldown(svc: dict) -> bool:
 # ── 重启 ──
 
 def _stop_via_start_ps1(service: str) -> list[str]:
-    """通过 start.ps1 stop 停止服务。返回诊断信息列表。"""
+    """停止服务：优先 taskkill 托管 PID / 端口占用者，fallback 到 start.ps1 stop。"""
     diag: list[str] = []
-    r = subprocess.run(
-        ["powershell", "-NoProfile", "-File", str(START_PS1), "stop"],
-        capture_output=True, text=True, timeout=STOP_TIMEOUT,
-    )
-    if r.returncode != 0:
-        stop_err = r.stderr.strip()[:200] if r.stderr else "unknown"
-        diag.append(f"stop exit={r.returncode}: {stop_err}")
-    print(f"    stop exit={r.returncode}")
+    port = "8765" if service == "be" else "5173"
+    tag = f"[{service.upper()}]"
+
+    # 1. 如果有托管 PID，直接 taskkill 进程树
+    managed_pid = _managed_pids.get(service)
+    if managed_pid and _check_process_alive(managed_pid):
+        print(f"    taskkill /T managed PID={managed_pid}")
+        subprocess.run(
+            ["taskkill", "/F", "/T", "/PID", str(managed_pid)],
+            capture_output=True, timeout=10,
+        )
+        time.sleep(1)
+        if not check_port(service):
+            print(f"    stop exit=0 (direct kill)")
+            _managed_pids.pop(service, None)
+            return diag
+        diag.append(f"managed PID={managed_pid} killed but port still busy")
+
+    # 2. 检查端口占用者并杀死
+    port_owner = _get_port_owner(port)
+    if port_owner:
+        owner_name = _get_process_name(port_owner)
+        if managed_pid and port_owner == managed_pid:
+            print(f"    managed PID={managed_pid} still on port, retry taskkill")
+        else:
+            print(f"    {tag} [WARN] Port owner PID={port_owner} ({owner_name}) != managed PID={managed_pid}")
+        subprocess.run(
+            ["taskkill", "/F", "/T", "/PID", str(port_owner)],
+            capture_output=True, timeout=10,
+        )
+        time.sleep(1)
+        if not check_port(service):
+            print(f"    stop exit=0 (port-owner kill)")
+            _managed_pids.pop(service, None)
+            return diag
+        diag.append(f"port owner PID={port_owner} killed but port still busy")
+
+    # 3. Fallback: start.ps1 stop（比 taskkill 更全面但更慢）
+    print(f"    fallback: start.ps1 stop (direct kill didn't work)")
+    try:
+        r = subprocess.run(
+            ["powershell", "-NoProfile", "-File", str(START_PS1), "stop"],
+            capture_output=True, text=True, timeout=30,
+        )
+        if r.returncode != 0:
+            stop_err = r.stderr.strip()[:200] if r.stderr else "unknown"
+            diag.append(f"stop exit={r.returncode}: {stop_err}")
+        print(f"    stop exit={r.returncode}")
+    except subprocess.TimeoutExpired:
+        diag.append("start.ps1 stop timed out after 30s")
+        print(f"    stop timed out")
+    _managed_pids.pop(service, None)
     return diag
 
 

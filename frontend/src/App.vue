@@ -26,8 +26,9 @@
     <n-dialog-provider>
       <n-message-provider>
       <n-notification-provider>
-        <!-- 写作路由 → 独立布局（视图自行管理 TopBar/StatusBar） -->
-        <router-view v-if="isWritingRoute" v-slot="{ Component }">
+        <!-- 写作路由 / 亚文化库路由 → 独立布局（视图自行管理 TopBar/StatusBar） -->
+        <!-- P8.4 (D7): isSubcultureRoute 同级独立布局，避免 n-layout-sider 嵌入破坏两栏 -->
+        <router-view v-if="isWritingRoute || isSubcultureRoute" v-slot="{ Component }">
           <transition name="page-fade" mode="out-in">
             <component :is="Component" />
           </transition>
@@ -78,7 +79,12 @@
             </div>
 
             <!-- 导航菜单 -->
-            <n-menu :value="currentRoute" :options="menuOptions" class="app-menu" @update:value="navigate" />
+            <n-menu
+              :value="currentRoute"
+              :options="menuOptions"
+              class="app-menu"
+              :on-update:value="navigate"
+            />
 
             <!-- 底部 -->
             <div class="app-sidebar-footer">
@@ -141,11 +147,12 @@ import api from "./api/client"
 import { computed, h, onMounted, onUnmounted, ref, provide } from "vue"
 import { useRouter, useRoute } from "vue-router"
 import { NIcon, NModal, NButton, NDataTable, darkTheme, type GlobalThemeOverrides, type MenuOption } from "naive-ui"
-import { Package, Settings, Edit, BookOpen, GitBranch, FileText, Columns3, Sun, Moon, RefreshCw, Globe, CheckCircle, Activity, BarChart3, Lock, Monitor } from "lucide-vue-next"
+import { Package, Settings, Edit, BookOpen, GitBranch, FileText, Columns3, Sun, Moon, RefreshCw, Globe, CheckCircle, Activity, BarChart3, Lock, Monitor, Layers, Users, Eye, ShieldAlert, Upload, Play, Home, Wrench } from "lucide-vue-next"
 import { useUIStore } from "./stores/ui"
 import { useAppStore } from "./stores/app"
 import { NAIVE_DENSITY_BASE } from "./design/layoutDensity"
 import CommandPalette from "./components/shared/CommandPalette.vue"
+import { useCommandRegistryStore } from "./stores/commandRegistry"
 
 const router = useRouter()
 const route = useRoute()
@@ -154,6 +161,9 @@ const appStore = useAppStore()
 
 const currentRoute = computed(() => route.path)
 const isWritingRoute = computed(() => route.path.startsWith("/writing"))
+// P8.4 (D7, spec L4-211 scenario "顶栏全局导航剥离"): 亚文化库路由走独立布局，
+// 不渲染 n-layout-sider，由 SubcultureTopBar 自管顶栏。
+const isSubcultureRoute = computed(() => route.path.startsWith('/subculture-library'))
 
 const backendOnline = ref(false)
 const showCommandPalette = ref(false)
@@ -267,23 +277,16 @@ function renderMenuLabel(label: string, gateStatus?: string) {
   ])
 }
 
+// ponytail: B01 修复 — 用 MenuOption.onClick 替代 @update:value
+// 触发条件: Naive UI 2.44 n-menu 的 click 行为与 @update:value 解耦（不触发事件）
+// 详见 docs/validation-reports/04-23-ui-ux-validation-2026-06-26.md B01
+// ponytail: R1 移除侧栏创作流水线 — P0-P4 5 项移出（仅便利模式操作台存在）
+// 触发条件: 需全局导航访问创作流水线时，恢复此 group 并加 feature flag 控制
 const menuOptions: MenuOption[] = [
-  { label: "首页", key: "/", icon: renderIcon(Package) },
-  {
-    label: () => h("span", { class: "menu-pipeline-header" }, "创作流水线"),
-    key: "_pipeline_header",
-    type: "group",
-    children: [
-      { label: renderMenuLabel("P0·沙盒定义", "CONDITIONAL"), key: "/writing/overview/", icon: renderIcon(Globe) },
-      { label: renderMenuLabel("P1·骨架搭建", "LOCKED"), key: "/writing/design/", icon: renderIcon(GitBranch) },
-      { label: renderMenuLabel("P2·剧情编织", "LOCKED"), key: "/writing/plan/", icon: renderIcon(Columns3) },
-      { label: renderMenuLabel("P3·细节降噪", "LOCKED"), key: "/writing/chapter/", icon: renderIcon(Edit) },
-      { label: renderMenuLabel("P4·全局润色", "LOCKED"), key: "/writing/audit/", icon: renderIcon(CheckCircle) },
-    ],
-  },
-  { label: "工作台", key: "/workbench-unified", icon: renderIcon(Monitor) },
-  { label: "亚文化包", key: "/writing/packages", icon: renderIcon(FileText) },
-  { label: "设置", key: "/settings", icon: renderIcon(Settings) },
+  { label: "首页", key: "/", icon: renderIcon(Package), onClick: () => navigate("/") },
+  { label: "工作台", key: "/workbench-unified", icon: renderIcon(Monitor), onClick: () => navigate("/workbench-unified") },
+  { label: "亚文化包", key: "/writing/packages", icon: renderIcon(FileText), onClick: () => navigate("/writing/packages") },
+  { label: "设置", key: "/settings", icon: renderIcon(Settings), onClick: () => navigate("/settings") },
 ]
 
 // ── 选书对话框 ──
@@ -299,27 +302,30 @@ function navigate(key: string) {
   if (key === "_pipeline_header") return
   const novelId = route.params.novelId as string
 
+  // 规范化 key: 去除末尾 "/" 以匹配路由表
+  const normKey = key.endsWith("/") ? key.slice(0, -1) : key
+
   const MAP: Record<string, (nid: string) => string> = {
-    "/writing/overview/": (n) => `/writing/${n}/overview`,
+    "/writing/overview": (n) => `/writing/${n}/overview`,
     "/writing/overview/world": (n) => `/writing/${n}/overview`,
     "/writing/overview/axiom": (n) => `/writing/${n}/overview`,
-    "/writing/cast/": (n) => `/writing/${n}/cast`,
-    "/writing/design/": (n) => `/writing/design/${n}`,
+    "/writing/cast": (n) => `/writing/${n}/cast`,
+    "/writing/design": (n) => `/writing/design/${n}`,
     "/writing/design/main": (n) => `/writing/design/${n}`,
-    "/writing/volume/": (n) => `/writing/${n}/volume/1`,
-    "/writing/foreshadows/": (n) => `/writing/${n}/foreshadows`,
+    "/writing/volume": (n) => `/writing/${n}/volume/1`,
+    "/writing/foreshadows": (n) => `/writing/${n}/foreshadows`,
     "/writing/foreshadows/recover": (n) => `/writing/${n}/foreshadows`,
-    "/writing/plan/": (n) => `/writing/${n}/chapter/1/plan`,
+    "/writing/plan": (n) => `/writing/${n}/chapter/1/plan`,
     "/writing/plan/main": (n) => `/writing/${n}/chapter/1/plan`,
     "/writing/plan/enum": (n) => `/writing/${n}/chapter/1/plan`,
-    "/writing/chapter/": (n) => `/writing/chapter/${n}`,
+    "/writing/chapter": (n) => `/writing/chapter/${n}`,
     "/writing/chapter/write": (n) => `/writing/chapter/${n}`,
-    "/writing/audit/": (n) => `/writing/${n}/audit`,
+    "/writing/audit": (n) => `/writing/${n}/audit`,
     "/writing/audit/rhythm": (n) => `/writing/${n}/audit`,
     "/writing/audit/eval": (n) => `/writing/${n}/audit`,
   }
 
-  const resolver = MAP[key]
+  const resolver = MAP[normKey]
   if (resolver) {
     if (novelId) { router.push(resolver(novelId)) }
     else if (bookOptions.value.length > 0) {
@@ -329,7 +335,7 @@ function navigate(key: string) {
       router.push("/writing/novels")
     }
   } else {
-    router.push(key)
+    router.push(normKey)
   }
 }
 
@@ -337,26 +343,27 @@ function onBookPicked(novelId: string) {
   showBookPicker.value = false
   const key = pendingMenuKey.value
   if (!key) { router.push("/writing/novels"); return }
+  const normKey = key.endsWith("/") ? key.slice(0, -1) : key
   const MAP: Record<string, (nid: string) => string> = {
-    "/writing/overview/": (n) => `/writing/${n}/overview`,
+    "/writing/overview": (n) => `/writing/${n}/overview`,
     "/writing/overview/world": (n) => `/writing/${n}/overview`,
     "/writing/overview/axiom": (n) => `/writing/${n}/overview`,
-    "/writing/cast/": (n) => `/writing/${n}/cast`,
-    "/writing/design/": (n) => `/writing/design/${n}`,
+    "/writing/cast": (n) => `/writing/${n}/cast`,
+    "/writing/design": (n) => `/writing/design/${n}`,
     "/writing/design/main": (n) => `/writing/design/${n}`,
-    "/writing/volume/": (n) => `/writing/${n}/volume/1`,
-    "/writing/foreshadows/": (n) => `/writing/${n}/foreshadows`,
+    "/writing/volume": (n) => `/writing/${n}/volume/1`,
+    "/writing/foreshadows": (n) => `/writing/${n}/foreshadows`,
     "/writing/foreshadows/recover": (n) => `/writing/${n}/foreshadows`,
-    "/writing/plan/": (n) => `/writing/${n}/chapter/1/plan`,
+    "/writing/plan": (n) => `/writing/${n}/chapter/1/plan`,
     "/writing/plan/main": (n) => `/writing/${n}/chapter/1/plan`,
     "/writing/plan/enum": (n) => `/writing/${n}/chapter/1/plan`,
-    "/writing/chapter/": (n) => `/writing/chapter/${n}`,
+    "/writing/chapter": (n) => `/writing/chapter/${n}`,
     "/writing/chapter/write": (n) => `/writing/chapter/${n}`,
-    "/writing/audit/": (n) => `/writing/${n}/audit`,
+    "/writing/audit": (n) => `/writing/${n}/audit`,
     "/writing/audit/rhythm": (n) => `/writing/${n}/audit`,
     "/writing/audit/eval": (n) => `/writing/${n}/audit`,
   }
-  const resolver = MAP[key]
+  const resolver = MAP[normKey]
   if (resolver) router.push(resolver(novelId))
   else router.push("/writing/novels")
 }
@@ -423,9 +430,60 @@ function refreshAll() {
 
 function onGlobalKeydown(e: KeyboardEvent) {
   if ((e.ctrlKey || e.metaKey) && e.key === "k") {
+    // spec L4-210 scenario "在 input/textarea 中按键不触发"（D8 守卫）
+    const tag = (e.target as HTMLElement)?.tagName
+    if (tag === "INPUT" || tag === "TEXTAREA") return
     e.preventDefault()
     showCommandPalette.value = !showCommandPalette.value
   }
+}
+
+/**
+ * 全局命令项注册（D1 — 命令面板架构）
+ *
+ * CommandPalette.vue 改造后从 commandRegistryStore 读命令项，
+ * 原 CommandPalette 内硬编码的全局命令（home/novels/settings/import/...）需迁移到此，
+ * 在 App.vue onMounted 同步注册，onUnmounted 注销。
+ *
+ * 亚文化域命令（亚文化库 / 导入新包 / 包详情操作）由业务页 P2.4 注册，
+ * 不在此处重复。
+ */
+const GLOBAL_COMMAND_IDS = [
+  "home", "novels", "settings", "import", "world-builder", "packages", "pipeline",
+  "overview", "volume", "chapter-plan", "chapter-write", "cast", "trails", "foreshadows", "audit",
+  "toggle-theme", "skills.open",
+] as const
+
+function registerGlobalCommands() {
+  const commandRegistryStore = useCommandRegistryStore()
+  const nid = (route.params.novelId as string) || ""
+  commandRegistryStore.register([
+    // ── 跳转：全局导航 ──
+    { id: "home", label: "首页", category: "跳转", keywords: ["home", "首页"], icon: Home, shortcut: "Ctrl+H", action: () => router.push("/") },
+    { id: "novels", label: "作品管理", category: "跳转", keywords: ["作品", "novels", "管理"], icon: BookOpen, action: () => router.push("/writing/novels") },
+    { id: "settings", label: "设置", category: "跳转", keywords: ["设置", "settings"], icon: Settings, action: () => router.push("/settings") },
+    { id: "import", label: "导入", category: "跳转", keywords: ["导入", "import", "上传"], icon: Upload, action: () => router.push("/import") },
+    { id: "world-builder", label: "世界构建器", category: "跳转", keywords: ["世界", "构建", "world"], icon: Globe, action: () => router.push("/world-builder") },
+    { id: "packages", label: "包结构", category: "跳转", keywords: ["包", "结构", "package"], icon: Package, action: () => router.push("/writing/packages") },
+    { id: "pipeline", label: "流水线", category: "跳转", keywords: ["流水线", "pipeline", "任务"], icon: Play, action: () => router.push("/writing/pipeline") },
+    // ── 跳转：写作视图（needNovel=true，无 novelId 时自动隐藏） ──
+    { id: "overview", label: "设计总纲", category: "跳转", keywords: ["总纲", "overview", "设计"], icon: BookOpen, needNovel: true, action: () => router.push(`/writing/${nid}/overview`) },
+    { id: "volume", label: "分卷设计", category: "跳转", keywords: ["分卷", "volume", "卷"], icon: Layers, needNovel: true, action: () => router.push(`/writing/${nid}/volume/1`) },
+    { id: "chapter-plan", label: "章节计划", category: "跳转", keywords: ["章节", "chapter", "计划"], icon: FileText, needNovel: true, action: () => router.push(`/writing/${nid}/chapter/1/plan`) },
+    { id: "chapter-write", label: "章节写作", category: "跳转", keywords: ["写作", "编写", "write"], icon: FileText, needNovel: true, action: () => router.push(`/writing/chapter/${nid}`) },
+    { id: "cast", label: "角色分配", category: "跳转", keywords: ["角色", "cast", "分配"], icon: Users, needNovel: true, action: () => router.push(`/writing/${nid}/cast`) },
+    { id: "trails", label: "角色轨迹", category: "跳转", keywords: ["轨迹", "trails", "角色"], icon: GitBranch, needNovel: true, action: () => router.push(`/writing/${nid}/trails`) },
+    { id: "foreshadows", label: "伏笔管理", category: "跳转", keywords: ["伏笔", "foreshadows", "埋"], icon: Eye, needNovel: true, action: () => router.push(`/writing/${nid}/foreshadows`) },
+    { id: "audit", label: "审计", category: "跳转", keywords: ["审计", "audit", "检查"], icon: ShieldAlert, needNovel: true, action: () => router.push(`/writing/${nid}/audit`) },
+    // ── 操作：全局快捷操作 ──
+    { id: "toggle-theme", label: "切换主题", category: "操作", keywords: ["主题", "theme", "深色", "浅色"], icon: ui.resolvedDark ? Sun : Moon, shortcut: "Ctrl+T", action: () => ui.cycleTheme() },
+    { id: "skills.open", label: "Skills 管理", category: "跳转", keywords: ["skills", "技能", "模板"], icon: Wrench, action: () => router.push("/settings/skills") },
+  ])
+}
+
+function unregisterGlobalCommands() {
+  const commandRegistryStore = useCommandRegistryStore()
+  commandRegistryStore.unregister([...GLOBAL_COMMAND_IDS])
 }
 
 
@@ -437,12 +495,16 @@ function onGlobalKeydown(e: KeyboardEvent) {
   appStore.fetchVersion()
   healthTimer = setInterval(checkHealth, 30000)
   window.addEventListener("keydown", onGlobalKeydown)
+  // spec L4-210 scenario "组件挂载位置"（D1）— 全局命令注册
+  registerGlobalCommands()
 })
 
 onUnmounted(() => {
   if (healthTimer) clearInterval(healthTimer)
   if (slowTimer) clearTimeout(slowTimer)
   window.removeEventListener("keydown", onGlobalKeydown)
+  // spec L4-210 scenario "组件挂载位置"（D1）— 全局命令注销
+  unregisterGlobalCommands()
 })
 </script>
 

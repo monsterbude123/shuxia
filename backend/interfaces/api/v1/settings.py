@@ -299,3 +299,162 @@ async def get_index_status():
         },
         "unindexed": unindexed,
     }
+
+
+# ═══════════════════════════════════════════
+# 模型配置 API — W05 后端 (L4-265)
+# ═══════════════════════════════════════════
+
+# 预定义 5 个模型（与前端 useModelRouter 对齐）
+_PREDEFINED_MODELS = [
+    {"id": "gpt-4o",              "name": "GPT-4o",              "provider": "openai"},
+    {"id": "claude-3.5-sonnet",   "name": "Claude 3.5 Sonnet",   "provider": "anthropic"},
+    {"id": "deepseek-chat",       "name": "DeepSeek Chat",       "provider": "deepseek"},
+    {"id": "qwen-max",            "name": "Qwen Max",            "provider": "alibaba"},
+    {"id": "gemini-2.0-flash",    "name": "Gemini 2.0 Flash",    "provider": "google"},
+]
+
+_MODEL_API_KEY_PREFIX = "model.api_key."
+_MODEL_DEFAULT_KEY = "model.default"
+
+
+async def _get_model_db_values(db) -> dict[str, str]:
+    """读取所有模型相关设置（以 model. 为前缀）"""
+    rows = await db.execute_fetchall(
+        "SELECT key, value FROM settings WHERE key LIKE 'model.%'"
+    )
+    return {r["key"]: r["value"] for r in rows}
+
+
+class ModelTestRequest(BaseModel):
+    model_id: str
+    api_key: str = ""
+    base_url: str = ""
+
+
+class ModelUpdateRequest(BaseModel):
+    api_key: str | None = None
+    base_url: str | None = None
+    is_default: bool | None = None
+
+
+# ═══════════════════════════════════════════
+# GET /api/settings/models
+# ═══════════════════════════════════════════
+
+@router.get("/models")
+async def list_models():
+    """列出全部 5 个预定义模型及其配置状态。"""
+    async with get_db() as db:
+        db_vals = await _get_model_db_values(db)
+
+    default_model = db_vals.get(_MODEL_DEFAULT_KEY, "")
+
+    models = []
+    for m in _PREDEFINED_MODELS:
+        key_field = f"{_MODEL_API_KEY_PREFIX}{m['id']}"
+        models.append({
+            **m,
+            "has_api_key": bool(db_vals.get(key_field, "")),
+            "base_url": db_vals.get(f"model.base_url.{m['id']}", ""),
+            "is_default": m["id"] == default_model,
+        })
+
+    return {"models": models}
+
+
+# ═══════════════════════════════════════════
+# POST /api/settings/models/test
+# ═══════════════════════════════════════════
+
+@router.post("/models/test")
+async def test_model_connection(req: ModelTestRequest):
+    """测试指定模型的 API Key 是否有效（尝试一次真实 API 调用）。"""
+    # 验证 model_id 有效
+    known_ids = {m["id"] for m in _PREDEFINED_MODELS}
+    if req.model_id not in known_ids:
+        return {"success": False, "message": f"未知模型: {req.model_id}"}
+
+    if not req.api_key:
+        return {"success": False, "message": "未提供 API Key"}
+
+    try:
+        from infrastructure.ai.providers.provider_factory import LLMProviderFactory
+        from infrastructure.ai.providers.base import GenerationConfig
+
+        # 根据 provider 选择对应的 provider_name
+        provider_map = {
+            "gpt-4o": "openai",
+            "claude-3.5-sonnet": "anthropic",
+            "deepseek-chat": "deepseek",
+            "qwen-max": "alibaba",
+            "gemini-2.0-flash": "google",
+        }
+        provider_name = provider_map.get(req.model_id, "openai")
+        base_url = req.base_url or ""
+
+        factory = LLMProviderFactory()
+        provider = factory.create(
+            provider=provider_name,
+            api_key=req.api_key,
+            api_base=base_url or None,
+            model=req.model_id,
+        )
+
+        config = GenerationConfig(
+            model=req.model_id,
+            max_tokens=5,
+            temperature=0.1,
+        )
+        result = await asyncio.wait_for(
+            provider.generate("Hi", config),
+            timeout=15,
+        )
+        if result.content or result.model:
+            return {"success": True, "message": "连接成功"}
+
+        return {"success": False, "message": "返回为空"}
+    except asyncio.TimeoutError:
+        return {"success": False, "message": "请求超时 (15s)"}
+    except Exception as e:
+        logger.warning("模型连接测试失败 (%s): %s", req.model_id, e)
+        return {"success": False, "message": f"连接失败: {e}"}
+
+
+# ═══════════════════════════════════════════
+# PUT /api/settings/models/{model_id}
+# ═══════════════════════════════════════════
+
+@router.put("/models/{model_id}")
+async def update_model(model_id: str, req: ModelUpdateRequest):
+    """更新模型 API Key / Base URL / 默认状态。"""
+    known_ids = {m["id"] for m in _PREDEFINED_MODELS}
+    if model_id not in known_ids:
+        raise HTTPException(404, detail={
+            "success": False,
+            "message": f"未知模型: {model_id}",
+            "code": "NOT_FOUND",
+        })
+
+    async with get_db() as db:
+        if req.api_key is not None:
+            await db.execute(
+                "INSERT INTO settings (key, value) VALUES (?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = ?",
+                (f"{_MODEL_API_KEY_PREFIX}{model_id}", req.api_key, req.api_key),
+            )
+        if req.base_url is not None:
+            await db.execute(
+                "INSERT INTO settings (key, value) VALUES (?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = ?",
+                (f"model.base_url.{model_id}", req.base_url, req.base_url),
+            )
+        if req.is_default is True:
+            await db.execute(
+                "INSERT INTO settings (key, value) VALUES (?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = ?",
+                (_MODEL_DEFAULT_KEY, model_id, model_id),
+            )
+        await db.commit()
+
+    return {"success": True, "message": "更新成功"}

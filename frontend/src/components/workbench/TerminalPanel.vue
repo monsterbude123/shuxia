@@ -1,5 +1,9 @@
 <template>
-  <div ref="terminalContainer" class="terminal-container" />
+  <div class="terminal-wrapper">
+    <div v-if="showOnlineBanner" class="terminal-online-banner">终端在线</div>
+    <div v-if="offlineMode" class="terminal-offline-banner is-offline">终端离线，仅本地命令模式</div>
+    <div ref="terminalContainer" class="terminal-container" />
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -9,18 +13,79 @@ import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 
 const props = defineProps<{
-  /** 可选：连接后端 WebSocket 终端 */
+  /** WebSocket 终端连接地址 */
   wsUrl?: string
 }>()
 
+const DEFAULT_WS_URL = 'ws://localhost:8765/api/v1/terminal/ws'
+
 const terminalContainer = ref<HTMLElement | null>(null)
+const ws = ref<WebSocket | null>(null)
+const wsConnected = ref(false)
+const offlineMode = ref(false)
+const showOnlineBanner = ref(false)
+
 let term: Terminal | null = null
 let fitAddon: FitAddon | null = null
 let currentLine = ''
 let resizeObserver: ResizeObserver | null = null
+let probeTimer: ReturnType<typeof setTimeout> | null = null
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null
+let onlineBannerTimer: ReturnType<typeof setTimeout> | null = null
 
-// ── 本地命令处理（ponytail: 后续接后端 WebSocket 升级） ──
-function handleCommand(cmd: string) {
+// ── WebSocket 连接 ──
+function connectWS() {
+  const url = props.wsUrl || DEFAULT_WS_URL
+
+  try {
+    ws.value = new WebSocket(url)
+  } catch {
+    // 浏览器不支持或 URL 无效 → 直接降级
+    offlineMode.value = true
+    return
+  }
+
+  // 3s 探活定时器
+  probeTimer = setTimeout(() => {
+    if (!wsConnected.value) {
+      offlineMode.value = true
+    }
+  }, 3000)
+
+  ws.value.onopen = () => {
+    wsConnected.value = true
+    offlineMode.value = false
+    showOnlineBanner.value = true
+    if (probeTimer) { clearTimeout(probeTimer); probeTimer = null }
+
+    // 绿色提示条 2s 后自动消失
+    if (onlineBannerTimer) clearTimeout(onlineBannerTimer)
+    onlineBannerTimer = setTimeout(() => {
+      showOnlineBanner.value = false
+    }, 2000)
+  }
+
+  ws.value.onmessage = (event: MessageEvent) => {
+    term?.write(event.data)
+  }
+
+  ws.value.onerror = () => {
+    wsConnected.value = false
+    offlineMode.value = true
+    if (probeTimer) { clearTimeout(probeTimer); probeTimer = null }
+  }
+
+  ws.value.onclose = () => {
+    wsConnected.value = false
+    offlineMode.value = true
+    // 5s 后重连
+    if (reconnectTimer) clearTimeout(reconnectTimer)
+    reconnectTimer = setTimeout(connectWS, 5000)
+  }
+}
+
+// ── 本地命令处理（WS 断开时 fallback） ──
+function handleLocalCommand(cmd: string) {
   const trimmed = cmd.trim()
   if (!trimmed) {
     writePrompt()
@@ -89,25 +154,28 @@ onMounted(() => {
 
   // 监听键盘输入
   term.onData((data) => {
-    if (data === '\r') {
-      // Enter — 执行当前行
-      term?.write('\r\n')
-      handleCommand(currentLine)
-      currentLine = ''
-    } else if (data === '\x7f') {
-      // Backspace
-      if (currentLine.length > 0) {
-        currentLine = currentLine.slice(0, -1)
-        term?.write('\b \b')
+    if (wsConnected.value && ws.value && ws.value.readyState === WebSocket.OPEN) {
+      // WS 模式：透传所有按键到后端 shell
+      ws.value.send(data)
+    } else {
+      // 本地模式：逐行累积 + 本地命令处理
+      if (data === '\r') {
+        term?.write('\r\n')
+        handleLocalCommand(currentLine)
+        currentLine = ''
+      } else if (data === '\x7f') {
+        if (currentLine.length > 0) {
+          currentLine = currentLine.slice(0, -1)
+          term?.write('\b \b')
+        }
+      } else if (data === '\x03') {
+        term?.write('^C')
+        currentLine = ''
+        writePrompt()
+      } else if (data >= ' ') {
+        currentLine += data
+        term?.write(data)
       }
-    } else if (data === '\x03') {
-      // Ctrl+C
-      term?.write('^C')
-      currentLine = ''
-      writePrompt()
-    } else if (data >= ' ') {
-      currentLine += data
-      term?.write(data)
     }
   })
 
@@ -117,20 +185,32 @@ onMounted(() => {
   term.writeln('  输入 "help" 查看可用命令')
   term.writeln('═══════════════════════════════════════')
   writePrompt()
+
+  // 建立 WebSocket 连接
+  connectWS()
 })
 
-watch(() => props.wsUrl, (url) => {
-  if (url && term) {
-    term.writeln(`\r\n[INFO] WebSocket 终端连接: ${url}`)
-    // ponytail: WebSocket 升级时在此接入 | 触发条件: 后端终端 WebSocket 就绪
+watch(() => props.wsUrl, () => {
+  // wsUrl 变化时断开旧连接，重新连接
+  if (ws.value) {
+    ws.value.close()
+    ws.value = null
   }
+  wsConnected.value = false
+  offlineMode.value = false
+  connectWS()
 })
 
 onBeforeUnmount(() => {
+  if (probeTimer) clearTimeout(probeTimer)
+  if (reconnectTimer) clearTimeout(reconnectTimer)
+  if (onlineBannerTimer) clearTimeout(onlineBannerTimer)
   if (resizeObserver) {
     resizeObserver.disconnect()
     resizeObserver = null
   }
+  ws.value?.close()
+  ws.value = null
   term?.dispose()
   term = null
   fitAddon = null
@@ -138,9 +218,38 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.terminal-container {
+.terminal-wrapper {
+  position: relative;
   width: 100%;
   height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.terminal-online-banner,
+.terminal-offline-banner {
+  flex-shrink: 0;
+  padding: 2px 12px;
+  font-size: 11px;
+  font-family: var(--shuxia-font-mono);
+  text-align: center;
+  transition: opacity var(--shuxia-transition-fast);
+}
+
+.terminal-online-banner {
+  background: #1a3a1a;
+  color: #4ade80;
+  border-bottom: 1px solid #2d5a2d;
+}
+
+.terminal-offline-banner.is-offline {
+  background: #3a3a1a;
+  color: #facc15;
+  border-bottom: 1px solid #5a5a2d;
+}
+
+.terminal-container {
+  flex: 1;
   overflow: hidden;
 }
 </style>

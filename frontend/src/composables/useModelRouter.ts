@@ -11,6 +11,7 @@
  */
 
 import { ref, computed } from "vue"
+import api from "@/api/client"
 
 // ── Types ──
 
@@ -36,9 +37,9 @@ export interface ModelRouteResult {
   downgraded: boolean
 }
 
-// ── Preset models ──
+// ── Fallback models (后端不可用时使用) ──
 
-const PRESET_MODELS: ModelInfo[] = [
+const FALLBACK_MODELS: ModelInfo[] = [
   { id: "deepseek-v3", name: "DeepSeek V3", provider: "DeepSeek", maxTokens: 128_000, available: true, priority: 0 },
   { id: "qwen-max", name: "Qwen Max", provider: "Alibaba", maxTokens: 131_072, available: true, priority: 0 },
   { id: "glm-4-plus", name: "GLM-4 Plus", provider: "Zhipu", maxTokens: 128_000, available: true, priority: 0 },
@@ -47,9 +48,20 @@ const PRESET_MODELS: ModelInfo[] = [
   { id: "local-llm", name: "本地模型", provider: "Local", maxTokens: 8_192, available: true, priority: 2 },
 ]
 
+// ── API response type ──
+
+interface ServerModelInfo {
+  id: string
+  name: string
+  provider: string
+  has_api_key: boolean
+  base_url: string
+  is_default: boolean
+}
+
 // ── Global state ──
 
-const availableModels = ref<ModelInfo[]>(PRESET_MODELS)
+const availableModels = ref<ModelInfo[]>(FALLBACK_MODELS)
 
 const globalDefaultModelId = ref<string>("deepseek-v3")
 
@@ -125,6 +137,28 @@ export function useModelRouter() {
   /** 获取当前活跃的模型 ID（不考虑 Agent 配置） */
   const effectiveModelId = computed(() => routeModel().modelId)
 
+  /** 从后端加载模型配置，失败时保留 fallback */
+  async function loadModelsFromServer() {
+    try {
+      const res = await api.get<ServerModelInfo[]>('/v1/settings/models')
+      const serverModels: ModelInfo[] = res.data.map((m) => ({
+        id: m.id,
+        name: m.name,
+        provider: m.provider,
+        maxTokens: 128_000,
+        available: m.has_api_key,
+        priority: m.is_default ? 0 : 1,
+      }))
+      if (serverModels.length > 0) {
+        availableModels.value = serverModels
+        const defaultModel = serverModels.find((m) => m.priority === 0)
+        if (defaultModel) globalDefaultModelId.value = defaultModel.id
+      }
+    } catch {
+      // 后端不可用时保留 FALLBACK_MODELS
+    }
+  }
+
   /** 清除过期的降级通知（超过 30s） */
   function cleanNotifications() {
     const now = Date.now()
@@ -148,5 +182,6 @@ export function useModelRouter() {
     setGlobalDefault,
     setModelAvailability,
     cleanNotifications,
+    loadModelsFromServer,
   }
 }

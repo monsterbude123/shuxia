@@ -15,14 +15,15 @@
         :class="{ active: activeTab === tab.id }"
         @click="$emit('update:activeTab', tab.id)"
       >{{ tab.label }}</button>
-      <button
+      <PanelHeaderCollapse
         v-if="activeMode !== 'terminal'"
-        class="bottom-toggle"
-        @click="$emit('toggle-collapse')"
-        :title="collapsed ? '展开' : '折叠'"
-      >{{ collapsed ? '▲' : '▼' }}</button>
+        class="bottom-collapse-btn"
+        :collapsed="collapsed"
+        side="bottom"
+        @toggle="$emit('toggle-collapse')"
+      />
     </div>
-    <div v-if="!collapsed || activeMode === 'terminal'" class="bottom-content">
+    <div v-show="!collapsed || activeMode === 'terminal'" class="bottom-content">
       <!-- 输出 -->
       <div v-if="activeTab === 'output'" class="bottom-pane">
         <div class="bottom-placeholder">
@@ -36,7 +37,7 @@
       </div>
       <!-- 管线 -->
       <div v-else-if="activeTab === 'pipeline'" class="bottom-pane">
-        <PipelinePanel :novel-id="novelId" :writing="pipelineWriting" />
+        <PipelineView :novel-id="novelId" />
       </div>
       <!-- 问题 -->
       <div v-else-if="activeTab === 'problems'" class="bottom-pane">
@@ -51,7 +52,8 @@
 
 <script setup lang="ts">
 import TerminalPanel from './TerminalPanel.vue'
-import PipelinePanel from './PipelinePanel.vue'
+import PipelineView from './views/PipelineView.vue'
+import PanelHeaderCollapse from '../common/PanelHeaderCollapse.vue'
 
 interface BottomTabDef {
   id: string
@@ -130,22 +132,8 @@ defineEmits<{
   border-bottom-color: var(--shuxia-accent);
 }
 
-.bottom-toggle {
+.bottom-collapse-btn {
   margin-left: auto;
-  width: 24px;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  color: var(--shuxia-text-muted);
-  font-size: 10px;
-  cursor: pointer;
-}
-
-.bottom-toggle:hover {
-  color: var(--shuxia-text-primary);
 }
 
 .bottom-content {

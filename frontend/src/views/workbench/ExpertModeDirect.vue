@@ -2,7 +2,18 @@
   <div class="emd-root">
     <header class="emd-topbar">
       <span class="emd-title">专家工作台</span>
-      <n-button text size="small" @click="router.push('/writing/' + novelId + '/home')">写作概览</n-button>
+      <n-button
+        v-if="effectiveNovelId"
+        text
+        size="small"
+        @click="router.push('/writing/' + effectiveNovelId + '/home')"
+      >写作概览</n-button>
+      <n-button
+        v-else
+        text
+        size="small"
+        @click="router.push('/writing/novels')"
+      >选择作品</n-button>
       <div class="emd-spacer" />
       <WorkbenchModeSwitch />
     </header>
@@ -13,7 +24,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NButton } from 'naive-ui'
 import WorkbenchModeSwitch from '@/components/layout/WorkbenchModeSwitch.vue'
@@ -23,10 +34,19 @@ import { useWorkbenchMode } from '@/composables/useWorkbenchMode'
 const route = useRoute()
 const router = useRouter()
 const { setMode } = useWorkbenchMode()
-const novelId = computed(() => route.params.novelId as string)
+
+// 优先从路由参数取；缺失时回退到 localStorage 最后访问的 novelId
+const fallbackNovelId = ref<string>('')
+const routeNovelId = computed(() => route.params.novelId as string | undefined)
+const effectiveNovelId = computed(() => routeNovelId.value || fallbackNovelId.value)
 
 onMounted(() => {
   setMode('expert')
+  if (!routeNovelId.value) {
+    try {
+      fallbackNovelId.value = localStorage.getItem('shuxia-last-novel-id') || ''
+    } catch { /* localStorage may be unavailable */ }
+  }
 })
 </script>
 

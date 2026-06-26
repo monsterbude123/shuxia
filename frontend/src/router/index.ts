@@ -12,6 +12,7 @@ const router = createRouter({
     { path: '/settings', name: 'settings', component: () => import('../views/SettingsView.vue') },
     { path: '/settings/rules', name: 'rule-manager', component: () => import('../views/settings/RuleManager.vue') },
     { path: '/settings/skills', name: 'skill-manager', component: () => import('../views/settings/SkillManager.vue') },
+    { path: '/settings/models', name: 'model-settings', component: () => import('@/views/settings/ModelSettings.vue') },
     { path: '/subculture-library', name: 'subculture-library', component: () => import('../views/subculture/SubcultureLibrary.vue') },
 
     // 世界构建器

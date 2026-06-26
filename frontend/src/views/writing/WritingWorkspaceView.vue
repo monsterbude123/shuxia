@@ -7,7 +7,7 @@
     </header>
     <div class="ww-hero">
       <n-icon :size="48" color="var(--shuxia-accent)"><BookOpen /></n-icon>
-      <n-text strong style="font-size:22px;margin-top:8px">{{ novelTitle || novelId?.slice(0,8) }}</n-text>
+      <n-text strong style="font-size:22px;margin-top:8px">{{ novelTitle || '请选择作品' }}</n-text>
       <n-text depth="3" style="max-width:400px;text-align:center;margin-top:4px">
         选择下方入口开始你的创作流程
       </n-text>

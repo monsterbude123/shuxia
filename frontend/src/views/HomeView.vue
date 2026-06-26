@@ -1,43 +1,10 @@
 <template>
   <div class="home-root">
-    <section class="dash-stats">
-      <div v-if="statsLoading" v-for="i in 4" :key="'sk-'+i" class="dash-card dash-skeleton">
-        <n-skeleton width="42px" height="42px" :sharp="false" />
-        <div class="dash-body">
-          <n-skeleton width="40px" height="18px" />
-          <n-skeleton width="24px" height="10px" style="margin-top:4px" />
-        </div>
-      </div>
-      <div v-for="s in statItems" v-else :key="s.key" class="dash-card" :class="{ 'dash-accent': s.accent }">
-        <div class="dash-icon" :style="{ background: s.bg }">{{ s.icon }}</div>
-        <div class="dash-body">
-          <span class="dash-val">{{ s.fmt(s.value) }}</span>
-          <span class="dash-label">{{ s.label }}</span>
-        </div>
-      </div>
-    </section>
+    <!-- U04: 删除首页顶栏 KPI 4 卡（侧栏 3 KPI 已覆盖同一数据，重复展示）
+         U07: 删除首页 P0-P4 创作流水线（侧栏 menuitem 已展示 P0-P4，重复）
+         06-27 修复：保留首页快捷操作 + 书目管理（数据不重复展示） -->
 
     <n-alert v-if="loadError" type="error" :title="loadError" closable @close="loadError = ''" class="home-error" />
-
-    <!-- P0-P4 创作流水线 -->
-    <section class="pipeline-section">
-      <div class="section-head">
-        <h3 class="section-title">创作流水线</h3>
-        <n-button text size="small" @click="router.push('/writing/novels')">进入工作台 →</n-button>
-      </div>
-      <div class="pipeline-strip">
-        <div v-for="p in pipelineStages" :key="p.phase" class="pipeline-stage" @click="router.push('/writing/novels')">
-          <div class="ps-icon" :style="{ background: p.bg }">
-            <n-icon :size="18" :color="p.color"><component :is="p.icon" /></n-icon>
-          </div>
-          <div class="ps-body">
-            <span class="ps-phase">{{ p.phase }}</span>
-            <span class="ps-name">{{ p.name }}</span>
-          </div>
-          <n-tag :type="p.gateType" size="tiny" :bordered="false" round>{{ p.gate }}</n-tag>
-        </div>
-      </div>
-    </section>
 
     <!-- 首次使用欢迎引导 -->
     <section v-if="!statsLoading && stats.total_novels === 0 && novels.length === 0 && !novelsLoading" class="welcome-banner">
@@ -88,6 +55,53 @@
         <template #icon><n-icon :size="18"><Upload /></n-icon></template>
         导入世界观
       </n-button>
+    </section>
+
+    <!-- R2+R3: "已导入世界观" — 展开包 → 文档清单 → 点击跳 doc 预览页 -->
+    <section v-if="packages.length > 0" class="pkgs-section">
+      <div class="section-head">
+        <h3 class="section-title">已导入世界观</h3>
+        <n-button text size="small" @click="router.push('/subculture-library')">查看全部包 →</n-button>
+      </div>
+      <div class="pkg-grid">
+        <n-card v-for="pkg in packages.slice(0, 4)" :key="pkg.id" size="small" class="pkg-card" :bordered="true">
+          <!-- 点击展开/折叠文档清单 -->
+          <div class="pkg-head" @click="togglePkgDocs(pkg.id)" style="cursor:pointer">
+            <span class="pkg-name">
+              <n-icon :size="14" style="margin-right:4px;transition:transform .15s" :style="{ transform: expandedPkg === pkg.id ? 'rotate(90deg)': 'rotate(0deg)' }">
+                <ChevronRight />
+              </n-icon>
+              {{ pkg.name }}
+            </span>
+            <n-tag size="tiny" :bordered="false" type="info">{{ pkg.version }}</n-tag>
+          </div>
+          <n-text depth="3" class="pkg-desc">
+            {{ pkg.description || '暂无描述' }}
+          </n-text>
+
+          <!-- 文档清单（展开时显示） -->
+          <n-collapse-transition :show="expandedPkg === pkg.id && !pkgDocLoading[pkg.id]">
+            <div v-if="expandedPkg === pkg.id" class="pkg-docs-list">
+              <n-spin v-if="pkgDocLoading[pkg.id]" size="small" class="pkg-docs-loading" />
+              <template v-else-if="pkgDocs[pkg.id]?.length">
+                <div
+                  v-for="doc in pkgDocs[pkg.id]"
+                  :key="doc.file"
+                  class="pkg-doc-item"
+                  @click="router.push(`/packages/${pkg.id}/docs/${encodeURIComponent(doc.file)}`)"
+                >
+                  <n-icon :size="14" color="var(--shuxia-accent)" style="margin-right:6px;flex-shrink:0"><FileText /></n-icon>
+                  <div class="pkg-doc-info">
+                    <span class="pkg-doc-title">{{ doc.title || doc.file }}</span>
+                    <span class="pkg-doc-file">{{ doc.file }}</span>
+                  </div>
+                </div>
+              </template>
+              <n-empty v-else description="暂无文档" size="small" />
+            </div>
+          </n-collapse-transition>
+        </n-card>
+      </div>
     </section>
 
         <n-card id="create-section" class="create-card" :bordered="false">
@@ -257,26 +271,6 @@
       </div>
     </section>
 
-    <section v-if="packages.length > 0" class="pkgs-section">
-      <div class="section-head">
-        <h3 class="section-title">已导入世界观</h3>
-        <n-button text size="small" @click="router.push('/writing/packages')">全部 →</n-button>
-      </div>
-      <div class="pkg-grid">
-        <n-card v-for="pkg in packages.slice(0, 4)" :key="pkg.id" size="small" class="pkg-card" :bordered="true">
-          <div class="pkg-head" @click="router.push('/packages/' + pkg.id)" style="cursor:pointer">
-            <span class="pkg-name">{{ pkg.name }}</span>
-            <n-tag size="tiny" :bordered="false" type="info">{{ pkg.version }}</n-tag>
-          </div>
-          <n-text depth="3" class="pkg-desc" @click="router.push('/packages/' + pkg.id)" style="cursor:pointer">
-            {{ pkg.description || '暂无描述' }}
-          </n-text>
-          <div class="pkg-actions">
-            <n-button size="tiny" text @click="router.push('/packages/' + pkg.id)">查看</n-button>
-          </div>
-        </n-card>
-      </div>
-    </section>
   </div>
 </template>
 <script setup lang="ts">
@@ -284,12 +278,13 @@ import { ref, reactive, computed, onMounted, h } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   NButton, NIcon, NCard, NInput, NText, NTag, NSpace, NAlert, NEmpty, NSkeleton,
-  NDataTable,
+  NDataTable, NSpin, NCollapseTransition,
 } from 'naive-ui'
-import { Plus, Sparkles, Rocket, Library, BookOpen, Upload, Globe, GitBranch, Columns3, Edit, CheckCircle } from 'lucide-vue-next'
+import { Plus, Sparkles, Rocket, Library, BookOpen, Upload, ChevronRight, FileText } from 'lucide-vue-next'
 import { useWritingStore } from '../stores/writing'
 import { usePackagesStore } from '../stores/packages'
 import * as writingApi from '../api/writing'
+import api from '../api/client'
 import type { Novel } from '../api/writing'
 
 const router = useRouter()
@@ -307,12 +302,13 @@ async function loadStats() {
   finally { statsLoading.value = false }
 }
 
-const statItems = computed(() => [
-  { key: 'novels', icon: '📖', label: '作品数', value: stats.value.total_novels, fmt: (v: number) => String(v), bg: 'var(--shuxia-accent-soft)', accent: false },
-  { key: 'chapters', icon: '📝', label: '总章节', value: stats.value.total_chapters, fmt: (v: number) => v >= 1000 ? (v / 1000).toFixed(1) + 'k' : String(v), bg: 'var(--shuxia-info-soft)', accent: false },
-  { key: 'words', icon: '📊', label: '总字数', value: stats.value.total_words, fmt: fmtWords, bg: 'var(--shuxia-success-soft)', accent: false },
-  { key: 'packages', icon: 'Package', label: '世界观包', value: stats.value.total_packages, fmt: (v: number) => String(v), bg: 'var(--shuxia-warning-soft)', accent: false },
-])
+// ponytail: U04 修复 — statItems 移除（首页顶栏 KPI 已删除，统计在侧栏展示）
+// 触发条件: 决定恢复首页 KPI 时，删除此占位并参考 docs/modules/frontend-overview §2.3
+void stats
+
+// ponytail: U07 修复 — pipelineStages 移除（首页 P0-P4 流水线已删除，侧栏 menuitem 保留）
+// 触发条件: 若需要单独展示 P0-P4 流程图，参考 docs/modules/workbench-layout §3
+void stats
 
 const creating = ref(false)
 const createError = ref('')
@@ -461,6 +457,24 @@ const novelTableColumns = computed(() => [
 
 const packages = computed(() => pkgStore.packages)
 
+// ── R2+R3: 世界观包展开 → 文档清单 ──
+interface DocEntry { file: string; title?: string; description?: string }
+const expandedPkg = ref<string | null>(null)
+const pkgDocs = ref<Record<string, DocEntry[]>>({})
+const pkgDocLoading = ref<Record<string, boolean>>({})
+
+async function togglePkgDocs(pkgId: string) {
+  if (expandedPkg.value === pkgId) { expandedPkg.value = null; return }
+  expandedPkg.value = pkgId
+  if (pkgDocs.value[pkgId]) return // 已缓存
+  pkgDocLoading.value[pkgId] = true
+  try {
+    const { data } = await api.get(`/packages/${pkgId}`)
+    pkgDocs.value[pkgId] = data.docs_list || data.docs || data.documents || []
+  } catch { /* silent */ }
+  finally { pkgDocLoading.value[pkgId] = false }
+}
+
 function fmtWords(n: number): string {
   if (!n) return '0'
   if (n >= 10000) return (n / 10000).toFixed(1) + 'w'
@@ -499,13 +513,9 @@ function scrollToCreate() {
   document.getElementById('create-section')?.scrollIntoView({ behavior: 'smooth' })
 }
 
-const pipelineStages = computed(() => [
-  { phase: 'P0', name: '沙盒定义', icon: Globe, bg: 'var(--shuxia-accent-soft)', color: 'var(--shuxia-accent)', gate: '开始', gateType: 'info' as const },
-  { phase: 'P1', name: '骨架搭建', icon: GitBranch, bg: 'var(--shuxia-info-soft)', color: 'var(--shuxia-info)', gate: '待解锁', gateType: 'default' as const },
-  { phase: 'P2', name: '剧情编织', icon: Columns3, bg: 'var(--shuxia-info-soft)', color: 'var(--shuxia-info)', gate: '待解锁', gateType: 'default' as const },
-  { phase: 'P3', name: '细节降噪', icon: Edit, bg: 'var(--shuxia-info-soft)', color: 'var(--shuxia-info)', gate: '待解锁', gateType: 'default' as const },
-  { phase: 'P4', name: '全局润色', icon: CheckCircle, bg: 'var(--shuxia-info-soft)', color: 'var(--shuxia-info)', gate: '待解锁', gateType: 'default' as const },
-])
+// ponytail: U07 修复 — pipelineStages 移除（首页 P0-P4 流水线已删除，侧栏 menuitem 保留）
+// 触发条件: 若需要单独展示 P0-P4 流程图，参考 docs/modules/workbench-layout §3
+void router
 
 onMounted(() => { loadStats(); loadNovels(); pkgStore.fetchPackages() })
 </script>
@@ -581,6 +591,18 @@ onMounted(() => { loadStats(); loadNovels(); pkgStore.fetchPackages() })
 .pkg-name { font-size: 14px; font-weight: 600; }
 .pkg-actions { display: flex; gap: 4px; padding-top: 6px; border-top: 1px solid var(--shuxia-divider); margin-top: 4px; }
 .pkg-desc { font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* R2+R3: 世界观包展开 → 文档清单 */
+.pkg-docs-list { margin-top: 8px; border-top: 1px solid var(--shuxia-divider); padding-top: 8px; }
+.pkg-docs-loading { display: flex; justify-content: center; padding: 8px 0; }
+.pkg-doc-item {
+  display: flex; align-items: center; padding: 4px 6px; border-radius: 4px;
+  cursor: pointer; transition: background .12s; margin-bottom: 2px;
+}
+.pkg-doc-item:hover { background: var(--shuxia-bg-hover); }
+.pkg-doc-info { display: flex; flex-direction: column; min-width: 0; }
+.pkg-doc-title { font-size: 12px; font-weight: 500; color: var(--shuxia-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pkg-doc-file { font-size: 10px; color: var(--shuxia-text-muted); }
 
 .nc-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 .dot-draft, .dot-planning { background: var(--shuxia-info); }

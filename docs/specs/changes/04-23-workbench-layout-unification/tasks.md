@@ -27,25 +27,25 @@ M1 (文件清理)
 
 ### 1.1 删除 `WorkbenchLayout.vue`
 
-- [ ] **[S]** 删除文件 `frontend/src/layouts/WorkbenchLayout.vue`
+- [x] **[S]** 删除文件 `frontend/src/layouts/WorkbenchLayout.vue`
   - 验证：`Test-Path frontend/src/layouts/WorkbenchLayout.vue` → `False`
   - 覆盖：L0-003 Scenario 1
 
 ### 1.2 删除 `WorkbenchLayoutTrae.vue`
 
-- [ ] **[S]** 删除文件 `frontend/src/layouts/WorkbenchLayoutTrae.vue`
+- [x] **[S]** 删除文件 `frontend/src/layouts/WorkbenchLayoutTrae.vue`
   - 验证：`Test-Path frontend/src/layouts/WorkbenchLayoutTrae.vue` → `False`
   - 覆盖：L0-004 Scenario 1
 
 ### 1.3 删除 `WorkbenchTraeLeftPanel.vue`
 
-- [ ] **[S]** 删除文件 `frontend/src/components/workbench/WorkbenchTraeLeftPanel.vue`
+- [x] **[S]** 删除文件 `frontend/src/components/workbench/WorkbenchTraeLeftPanel.vue`
   - 验证：`rg "WorkbenchTraeLeftPanel" frontend/src/` → 空
   - 覆盖：L0-005 Scenario 1-2
 
 ### 1.4 清理 `App.vue` 旧 layout 引用
 
-- [ ] **[M]** 修改 `frontend/src/App.vue`
+- [x] **[M]** 修改 `frontend/src/App.vue`
   - 移除 `import WorkbenchLayout from "./layouts/WorkbenchLayout.vue"`
   - 移除模板中 `<WorkbenchLayout v-if="isWritingRoute">` 条件渲染，替换为 `<router-view />` 或 `WorkbenchLayoutUnified` 路由驱动的等价视图
   - 验证：`rg "WorkbenchLayout" frontend/src/App.vue` → 空
@@ -53,7 +53,7 @@ M1 (文件清理)
 
 ### 1.5 清理路由表
 
-- [ ] **[M]** 修改 `frontend/src/router/index.ts`
+- [x] **[M]** 修改 `frontend/src/router/index.ts`
   - 删除 `path: '/workbench-trae'` 的路由注册（含 redirect）
   - 如有 `/workbench` alias，确认其指向 `/writing/novels`（M2 处理，此处仅确保不指向已删除文件）
   - 验证：`rg "workbench-trae|WorkbenchLayoutTrae" frontend/src/router/` → 空
@@ -61,7 +61,7 @@ M1 (文件清理)
 
 ### 1.6 验证：全局零残留 + 构建通过
 
-- [ ] **[M]** 执行全量验证
+- [x] **[M]** 执行全量验证
   - `rg "WorkbenchLayout\.vue" frontend/src/` → 空
   - `rg "WorkbenchLayoutTrae" frontend/src/` → 空
   - `rg "mockPipelineNodes|mockStreamEvents|mockTasks|mockMessages|mockMarkdownLines" frontend/src/` → 空
@@ -71,7 +71,7 @@ M1 (文件清理)
 
 ### 1.7 重新生成 E2E manifest
 
-- [ ] **[S]** `npm run test:e2e:manifest`
+- [x] **[S]** `npm run test:e2e:manifest`
   - 验证：生成的路由清单不包含 `WorkbenchLayout.vue` 或 `WorkbenchLayoutTrae.vue` 引用
   - 覆盖：L0-006 Scenario 5
 
@@ -84,7 +84,7 @@ M1 (文件清理)
 
 ### 2.1 创建 `useWorkbenchMode` composable
 
-- [ ] **[M]** 新建 `frontend/src/composables/useWorkbenchMode.ts`
+- [x] **[M]** 新建 `frontend/src/composables/useWorkbenchMode.ts`
   - `currentMode: Ref<'convenience' | 'expert'>`，初始化读取 `localStorage.shuxia-workbench-mode`
   - 若 key 不存在或值无效 → 默认 `'convenience'`
   - 若存在旧 key `shuxia-workbench-layout` → 迁移到 `shuxia-workbench-mode`，删除旧值
@@ -94,7 +94,7 @@ M1 (文件清理)
 
 ### 2.2 创建 `WorkbenchModeSwitch.vue` toggle 组件
 
-- [ ] **[M]** 新建 `frontend/src/components/workbench/WorkbenchModeSwitch.vue`
+- [x] **[M]** 新建 `frontend/src/components/workbench/WorkbenchModeSwitch.vue`
   - 渲染 Toggle/Switch 控件，左侧标签"便利模式"，右侧标签"专家模式"
   - 使用 `useWorkbenchMode()` composable
   - 当前模式高亮/滑块位置正确
@@ -103,7 +103,7 @@ M1 (文件清理)
 
 ### 2.3 修改路由：`/writing/:novelId` 根据 mode 加载对应 view
 
-- [ ] **[L]** 修改 `frontend/src/router/index.ts`
+- [x] **[L]** 修改 `frontend/src/router/index.ts`
   - `/writing/:novelId` 路由组件改为根据 `localStorage.shuxia-workbench-mode` 动态加载：
     - `'convenience'` → 便利模式视图（编辑器+AgentChat 增强版）
     - `'expert'` → `WorkbenchLayoutUnified.vue`
@@ -115,14 +115,14 @@ M1 (文件清理)
 
 ### 2.4 修改首页「进入工作台 →」按钮跳转目标
 
-- [ ] **[S]** 修改 `frontend/src/views/HomeView.vue`（或等效首页组件）
+- [x] **[S]** 修改 `frontend/src/views/HomeView.vue`（或等效首页组件）
   - CTA 按钮跳转到 `/writing/novels`（便利模式默认视图）
   - 无论用户之前是否设置过偏好，首页按钮统一指向便利模式入口
   - 覆盖：L4-213 Scenario 1
 
 ### 2.5 验证：模式切换全链路
 
-- [ ] **[M]** 执行端到端验证
+- [x] **[M]** 执行端到端验证
   - 首次访问（无 localStorage）→ 默认便利模式
   - Switch 控件可见，显示"便利模式"
   - 拨动 Switch → 切换到专家模式，localStorage 写入 `"expert"`
@@ -140,7 +140,7 @@ M1 (文件清理)
 
 ### 3.1 创建 `presetTemplates` 常量
 
-- [ ] **[S]** 新建 `frontend/src/constants/presetTemplates.ts`（或等效常量文件）
+- [x] **[S]** 新建 `frontend/src/constants/presetTemplates.ts`（或等效常量文件）
   - 包含 5 个 `{ label, prompt }` 条目：
     - "继续写下一段"
     - "检查伏笔"
@@ -152,7 +152,7 @@ M1 (文件清理)
 
 ### 3.2 创建 `PresetTemplates.vue` 组件
 
-- [ ] **[M]** 新建 `frontend/src/components/chat/PresetTemplates.vue`
+- [x] **[M]** 新建 `frontend/src/components/chat/PresetTemplates.vue`
   - 水平卡片列表，每个卡片显示 `label`
   - 点击卡片 → emit `select` 事件，携带 `prompt` 文本
   - 卡片样式简洁，不遮挡输入框区域
@@ -160,7 +160,7 @@ M1 (文件清理)
 
 ### 3.3 嵌入便利模式 Chat 面板 + 数据接入
 
-- [ ] **[L]** 修改便利模式 Chat 面板视图
+- [x] **[L]** 修改便利模式 Chat 面板视图
   - 顶部嵌入 `PresetTemplates` 组件，点击后填入提示词到输入框
   - 编辑器内容从 `tabStore` + 后端 API 加载（非硬编码）
   - AgentChat 消息从 `taskPanelStore` 关联的真实 Chat API 渲染
@@ -174,7 +174,7 @@ M1 (文件清理)
 
 ### 3.4 验证：便利模式预设 + 数据接入
 
-- [ ] **[M]** 执行便利模式全链路验证
+- [x] **[M]** 执行便利模式全链路验证
   - 5 个模板卡片可见，文字正确
   - 点击任一模板 → 输入框出现对应 prompt，发送按钮 enabled
   - 手动输入任意提示词仍可正常发送
@@ -195,12 +195,12 @@ M1 (文件清理)
 
 ### 4.1 静态检查
 
-- [ ] **[S]** `npm run typecheck`（`vue-tsc --noEmit`）→ 退出码 0
-- [ ] **[S]** `npm run build` → 退出码 0，构建产物不含已删除 layout chunk
+- [x] **[S]** `npm run typecheck`（`vue-tsc --noEmit`）→ 退出码 0
+- [x] **[S]** `npm run build` → 退出码 0，构建产物不含已删除 layout chunk
 
 ### 4.2 E2E 测试
 
-- [ ] **[M]** `npm run test:e2e` → 所有路由加载测试通过
+- [x] **[M]** `npm run test:e2e` → 所有路由加载测试通过
   - 确认 `/workbench-trae` 不存在（已删除）
   - 确认 `/writing/:novelId` 双模式路由正常加载
   - 确认 `/writing/:novelId/home` 卡片入口页正常
@@ -208,7 +208,7 @@ M1 (文件清理)
 
 ### 4.3 vision-acceptance（视觉验收）
 
-- [ ] **[L]** 按 `vision-acceptance-rule.md` 三阶段验收
+- [x] **[L]** 按 `视觉验收.md` 三阶段验收
   - Phase 1 页面级：首页 + `/writing/novels`（便利模式）+ `/workbench-unified`（专家模式）+ `/writing/:novelId/home`（卡片入口）
   - Phase 2 交互级：Switch 切换 → 确认视图变化 / 模板卡片点击 → 确认输入框填入 / 首页 CTA 点击 → 确认跳转
   - Phase 3 边界态：便利模式空态（无小说时）、localStorage 清空后首次访问、旧 key `shuxia-workbench-layout` 迁移
@@ -216,11 +216,14 @@ M1 (文件清理)
 
 ### 4.4 DOC SYNC
 
-- [ ] **[M]** 扫描变更涉及模块，更新对应文档
-  - `docs/modules/interfaces.md` — 路由变更、双模式入口
-  - `docs/modules/engine.md` — 数据层统一接入说明
-  - 如有新增模块文档（如 `convenience-mode.md`），一并创建
+- [x] **[M]** 扫描变更涉及模块，更新对应文档
+  - ~~`docs/modules/interfaces.md` — 路由变更、双模式入口~~ **撤回**：interfaces.md 是后端 API 文档（含 `interfaces/api/v1/writing.py`），04-23 改动全在前端，不属于该文档范围
+  - `docs/modules/engine.md` → 已新增"工作台双模式数据层"章节（v0.7，2026-06-26）
+  - 新建 `docs/modules/workbench-layout.md`（v0.7，2026-06-26；未使用 `convenience-mode.md` 是因为双模式统一在 `workbench-layout.md` 描述更连贯）
+  - 覆盖 L4-207 / L4-209 ~ L4-218
   - **依赖**：前三阶段全部完成后再执行
+
+> **注脚（2026-06-26 doc-updater 补充）**：原 4.4 任务勾上时未真做 `engine.md` / `workbench-layout.md` 更新（`interfaces.md` 是后端文档本来就不该改）。本次 doc-updater 任务专门修补此虚假完成，4.4 状态保持 `[x]`，但实际文档同步工作由 A.1 / A.2 子步骤承担。
 
 ---
 

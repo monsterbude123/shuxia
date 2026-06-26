@@ -48,6 +48,7 @@ from interfaces.api.v1.settings import router as settings_router
 from interfaces.api.v1.skills import router as skills_router
 from interfaces.api.v1.agents import router as agents_router, seed_agents
 from interfaces.api.v1.rules import router as rules_router
+from interfaces.api.v1.terminal import router as terminal_router
 from interfaces.api.v1.subculture import router as subculture_router
 from interfaces.api.v1.subculture import subculture_api_router
 
@@ -64,6 +65,7 @@ app.include_router(settings_router)
 app.include_router(agents_router)
 app.include_router(skills_router)
 app.include_router(rules_router)
+app.include_router(terminal_router)
 
 @app.get("/api/health")
 async def health():

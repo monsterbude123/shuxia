@@ -1,39 +1,43 @@
 <template>
-  <Transition name="panel-slide">
-    <div v-if="visible" class="left-group">
-      <aside class="task-panel" :style="{ width: panelWidth + 'px' }">
-        <div class="panel-header">
-          <span class="panel-title">任务</span>
-          <span class="panel-count">{{ tasks.length }}</span>
-          <button class="panel-add-btn" title="新任务 (Ctrl+Alt+N)" @click="$emit('create-task')">+ 新任务</button>
-        </div>
-        <div class="panel-content">
-          <div class="task-list">
-            <div
-              v-for="task in tasks"
-              :key="task.id"
-              class="task-item"
-              :class="`task-${task.status}`"
-              @click="$emit('select-task', task.id)"
-            >
-              <span class="task-status-icon">{{ statusIcon(task.status) }}</span>
-              <span class="task-title">{{ task.label }}</span>
-            </div>
-            <div v-if="tasks.length === 0" class="task-empty">
-              <span class="empty-hint">暂无任务，点击「+ 新任务」开始</span>
-            </div>
+  <div class="left-group">
+    <aside class="task-panel" :style="{ width: panelWidth + 'px' }">
+      <div class="panel-header">
+        <span class="panel-title">任务</span>
+        <span class="panel-count">{{ tasks.length }}</span>
+        <PanelHeaderCollapse
+          :collapsed="!visible"
+          side="left"
+          @toggle="$emit('toggle')"
+        />
+        <button class="panel-add-btn" title="新任务 (Ctrl+Alt+N)" @click="$emit('create-task')">+ 新任务</button>
+      </div>
+      <div v-show="visible" class="panel-content">
+        <div class="task-list">
+          <div
+            v-for="task in tasks"
+            :key="task.id"
+            class="task-item"
+            :class="`task-${task.status}`"
+            @click="$emit('select-task', task.id)"
+          >
+            <span class="task-status-icon">{{ statusIcon(task.status) }}</span>
+            <span class="task-title">{{ task.label }}</span>
+          </div>
+          <div v-if="tasks.length === 0" class="task-empty">
+            <span class="empty-hint">暂无任务，点击「+ 新任务」开始</span>
           </div>
         </div>
-      </aside>
-      <div
-        class="resize-handle resize-handle--left"
-        @mousedown="$emit('resize', $event)"
-      />
-    </div>
-  </Transition>
+      </div>
+    </aside>
+    <div
+      class="resize-handle resize-handle--left"
+      @mousedown="$emit('resize', $event)"
+    />
+  </div>
 </template>
 
 <script setup lang="ts">
+import PanelHeaderCollapse from '../common/PanelHeaderCollapse.vue'
 import type { BuilderTask } from '../../stores/taskPanel'
 
 interface Props {
@@ -48,6 +52,7 @@ defineEmits<{
   (e: 'select-task', taskId: string): void
   (e: 'create-task'): void
   (e: 'resize', event: MouseEvent): void
+  (e: 'toggle'): void
 }>()
 
 function statusIcon(status: BuilderTask['status']): string {

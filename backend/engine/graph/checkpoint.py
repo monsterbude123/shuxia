@@ -13,7 +13,11 @@ import os
 import aiosqlite
 from pathlib import Path
 
-from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+try:
+    from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+except ModuleNotFoundError:
+    # langgraph >=1.0 移除了 sqlite checkpoint；降级用 InMemorySaver
+    from langgraph.checkpoint.memory import InMemorySaver as AsyncSqliteSaver  # type: ignore[assignment]
 
 
 async def create_checkpointer(db_path: str | Path | None = None) -> AsyncSqliteSaver:
@@ -24,6 +28,10 @@ async def create_checkpointer(db_path: str | Path | None = None) -> AsyncSqliteS
     2. SHUXIA_DATA_DIR 环境变量（测试隔离用）
     3. 默认路径：backend/data/langgraph_checkpoints.db
     """
+    # langgraph >=1.0 降级为 InMemorySaver
+    if AsyncSqliteSaver.__name__ == "InMemorySaver":
+        return AsyncSqliteSaver()
+
     if db_path is None:
         data_dir = os.environ.get("SHUXIA_DATA_DIR")
         if data_dir:

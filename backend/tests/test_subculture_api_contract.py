@@ -522,3 +522,152 @@ class TestLibraryEndpoint:
         data = resp.json()
         assert data["items"] == []
         assert data["total"] == 0
+
+
+# ============================================================================
+# 循环 6: 跨端点契约 + 错误码集成测试（任务 2.6）
+# ============================================================================
+
+@pytest.mark.asyncio
+class TestApiContractIntegration:
+    """任务 2.6: 5 个端点契约 + 错误码集成测试
+
+    汇总验证 design.md §3.3 的 5 个端点契约完整性。
+    """
+
+    async def test_extract_endpoint_contract(self, client):
+        """2.1 契约：POST /extract/{package_id} 响应字段完整"""
+        pkg_id = await _import_sample_package("ContractExtractPkg")
+        resp = await client.post("/api/v1/subculture/extract/" + pkg_id)
+        assert resp.status_code == 200
+        data = resp.json()
+        # design.md §3.3.1 契约字段
+        assert set(data.keys()) >= {"package_id", "extracted", "created_count"}
+        assert isinstance(data["package_id"], str)
+        assert isinstance(data["extracted"], list)
+        assert isinstance(data["created_count"], int)
+        # extracted 每项契约
+        for item in data["extracted"]:
+            assert set(item.keys()) >= {"type", "name", "entries", "skipped"}
+
+    async def test_get_entry_source_contract(self, client):
+        """2.2 契约：GET /entries/{entry_id}/source 响应字段完整"""
+        pkg_id = await _import_sample_package("ContractSourcePkg")
+        entry_id = await _extract_and_get_first_entry_id(client, pkg_id)
+
+        resp = await client.get(f"/api/v1/subculture/entries/{entry_id}/source")
+        assert resp.status_code == 200
+        data = resp.json()
+        # design.md §3.3.2 契约字段
+        assert set(data.keys()) >= {"entry_id", "source_doc_file", "exists"}
+        assert isinstance(data["entry_id"], str)
+        assert isinstance(data["exists"], bool)
+        # exists=true 时应有 source_package_id + content
+        if data["exists"]:
+            assert "source_package_id" in data
+            assert "content" in data
+
+    async def test_get_entry_diff_contract(self, client):
+        """2.3 契约：GET /entries/{entry_id}/diff 响应字段完整"""
+        pkg_id = await _import_sample_package("ContractDiffPkg")
+        entry_id = await _extract_and_get_first_entry_id(client, pkg_id)
+
+        resp = await client.get(f"/api/v1/subculture/entries/{entry_id}/diff")
+        assert resp.status_code == 200
+        data = resp.json()
+        # design.md §3.3.3 契约字段
+        assert set(data.keys()) >= {"entry_id", "source_doc_file", "raw_markdown", "parsed", "referenced_count"}
+        assert isinstance(data["entry_id"], str)
+        assert isinstance(data["referenced_count"], int)
+        # parsed 子对象契约
+        parsed = data["parsed"]
+        assert set(parsed.keys()) >= {"title", "category", "description", "load_triggers"}
+        assert isinstance(parsed["load_triggers"], list)
+
+    async def test_reparse_endpoint_contract(self, client, monkeypatch):
+        """2.4 契约：POST /packages/{package_id}/reparse 响应含三计数 + 兼容字段"""
+        from subculture.services import import_service
+
+        pkg_id = await _import_sample_package("ContractReparsePkg")
+        await client.post("/api/v1/subculture/extract/" + pkg_id)
+
+        async def mock_infer(filename: str, content: str) -> str:
+            return "technique"
+        monkeypatch.setattr(import_service, "_infer_category", mock_infer)
+
+        resp = await client.post(f"/api/v1/subculture/packages/{pkg_id}/reparse")
+        assert resp.status_code == 200
+        data = resp.json()
+        # design.md §3.3.4 契约字段
+        assert set(data.keys()) >= {
+            "success", "reclassified", "total",
+            "updated_docs", "deleted_items", "created_items"
+        }
+        assert isinstance(data["success"], bool)
+        assert isinstance(data["updated_docs"], int)
+        assert isinstance(data["deleted_items"], int)
+        assert isinstance(data["created_items"], int)
+
+    async def test_library_endpoint_contract(self, client):
+        """2.5 契约：GET /library 响应 items 含 source_doc_file 字段"""
+        pkg_id = await _import_sample_package("ContractLibraryPkg")
+        await client.post("/api/v1/subculture/extract/" + pkg_id)
+
+        resp = await client.get("/api/v1/subculture/library")
+        assert resp.status_code == 200
+        data = resp.json()
+        # design.md §3.3.5 契约字段
+        assert set(data.keys()) >= {"items", "total"}
+        assert isinstance(data["items"], list)
+        assert isinstance(data["total"], int)
+        # items 每项契约（含 source_doc_file）
+        for item in data["items"]:
+            assert set(item.keys()) >= {
+                "id", "type", "name", "content", "tags",
+                "source_package_id", "source_doc_file", "created_at"
+            }
+            # source_doc_file 类型检查：str 或 None
+            assert item["source_doc_file"] is None or isinstance(item["source_doc_file"], str)
+
+    async def test_error_codes_404_all_endpoints(self, client):
+        """所有端点不存在资源返回 404"""
+        # 2.1 extract 不存在包
+        resp = await client.post("/api/v1/subculture/extract/nonexistent_pkg")
+        assert resp.status_code == 404
+
+        # 2.2 entry source 不存在 entry
+        resp = await client.get("/api/v1/subculture/entries/nonexistent/source")
+        assert resp.status_code == 404
+
+        # 2.3 entry diff 不存在 entry
+        resp = await client.get("/api/v1/subculture/entries/nonexistent/diff")
+        assert resp.status_code == 404
+
+        # 2.4 reparse 不存在包
+        resp = await client.post("/api/v1/subculture/packages/nonexistent_pkg/reparse")
+        assert resp.status_code == 404
+
+    async def test_full_workflow_extract_source_diff(self, client):
+        """端到端：extract → source → diff 完整流程契约"""
+        pkg_id = await _import_sample_package("WorkflowPkg")
+
+        # 1. extract
+        extract_resp = await client.post("/api/v1/subculture/extract/" + pkg_id)
+        assert extract_resp.status_code == 200
+        assert extract_resp.json()["created_count"] > 0
+
+        # 2. library 列表验证
+        list_resp = await client.get(f"/api/v1/subculture/library?package_id={pkg_id}")
+        assert list_resp.status_code == 200
+        items = list_resp.json()["items"]
+        assert len(items) > 0
+
+        # 3. 对每个 entry 验证 source + diff 端点
+        for item in items:
+            entry_id = item["id"]
+            # source 端点
+            source_resp = await client.get(f"/api/v1/subculture/entries/{entry_id}/source")
+            assert source_resp.status_code == 200
+            # diff 端点
+            diff_resp = await client.get(f"/api/v1/subculture/entries/{entry_id}/diff")
+            assert diff_resp.status_code == 200

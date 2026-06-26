@@ -11,6 +11,7 @@
 |------|---------|------|
 | [backend-overview.md](backend-overview.md) | `backend/` | 后端 DDD 四层架构 + 模块依赖 |
 | [frontend-overview.md](frontend-overview.md) | `frontend/src/` | 前端组件树 + 路由 + 数据流 |
+| [subculture.md](subculture.md) | 亚文化域前后端 | 亚文化域组件依赖 + API 端点清单 + 测试文件清单（v0.9） |
 
 ## 全局依赖图
 
@@ -39,4 +40,5 @@ backend FastAPI (sidecar)
 
 | 日期 | 版本 | 变更 |
 |------|------|------|
+| 2026-06-26 | v0.2 | 新增 subculture.md（亚文化域组件依赖 + API 端点清单 + 测试文件清单）|
 | 2026-06-23 | v0.1 | 初始创建 |

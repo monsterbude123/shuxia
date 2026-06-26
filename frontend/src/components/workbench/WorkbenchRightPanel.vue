@@ -1,57 +1,69 @@
 <template>
-  <Transition name="panel-slide">
-    <div v-if="visible" class="right-group">
-      <div
-        class="resize-handle resize-handle--right"
-        @mousedown="$emit('resize', $event)"
-      />
-      <aside class="right-panel" :style="{ width: panelWidth + 'px' }">
-        <div class="panel-header right-panel-header">
-          <div class="right-tabs">
-            <button
-              class="right-tab"
-              :class="{ active: activeTab === 'files' }"
-              @click="$emit('update:activeTab', 'files')"
-              title="文件"
-            >📁 文件</button>
-            <button
-              class="right-tab"
-              :class="{ active: activeTab === 'inspector' }"
-              @click="$emit('update:activeTab', 'inspector')"
-              title="检查器"
-            >🔍 检查器</button>
-            <button
-              class="right-tab"
-              :class="{ active: activeTab === 'skills' }"
-              @click="$emit('update:activeTab', 'skills')"
-              title="Skills"
-            >🛠 Skills</button>
+  <div class="right-group">
+    <div
+      class="resize-handle resize-handle--right"
+      @mousedown="$emit('resize', $event)"
+    />
+    <aside class="right-panel" :style="{ width: panelWidth + 'px' }">
+      <div class="panel-header right-panel-header">
+        <div class="right-tabs">
+          <button
+            class="right-tab"
+            :class="{ active: activeTab === 'files' }"
+            @click="$emit('update:activeTab', 'files')"
+            title="文件"
+          >📁 文件</button>
+          <button
+            class="right-tab"
+            :class="{ active: activeTab === 'inspector' }"
+            @click="$emit('update:activeTab', 'inspector')"
+            title="检查器"
+          >🔍 检查器</button>
+          <button
+            class="right-tab"
+            :class="{ active: activeTab === 'skills' }"
+            @click="$emit('update:activeTab', 'skills')"
+            title="Skills"
+          >🛠 Skills</button>
+        </div>
+        <PanelHeaderCollapse
+          :collapsed="!visible"
+          side="right"
+          @toggle="$emit('toggle')"
+        />
+      </div>
+      <div v-show="visible" class="right-panel-content">
+        <FileTree
+          v-if="activeTab === 'files'"
+          :novel-id="novelId"
+          @open-file="$emit('open-file', $event)"
+        />
+        <ContextInspector
+          v-else-if="activeTab === 'inspector'"
+          :novel-id="novelId"
+          :chapter-num="activeChapterNum"
+          @regenerate="$emit('inspector-regenerate', $event)"
+          @save-snapshot="$emit('inspector-snapshot', $event)"
+        />
+        <template v-if="activeTab === 'skills'">
+          <SkillManager />
+          <div class="skills-footer">
+            <NButton text type="primary" @click="$router.push('/settings/skills')">
+              管理全部 Skills →
+            </NButton>
           </div>
-        </div>
-        <div class="right-panel-content">
-          <FileTree
-            v-if="activeTab === 'files'"
-            :novel-id="novelId"
-            @open-file="$emit('open-file', $event)"
-          />
-          <ContextInspector
-            v-else-if="activeTab === 'inspector'"
-            :novel-id="novelId"
-            :chapter-num="activeChapterNum"
-            @regenerate="$emit('inspector-regenerate', $event)"
-            @save-snapshot="$emit('inspector-snapshot', $event)"
-          />
-          <SkillManager v-else-if="activeTab === 'skills'" />
-        </div>
-      </aside>
-    </div>
-  </Transition>
+        </template>
+      </div>
+    </aside>
+  </div>
 </template>
 
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 import FileTree from './FileTree.vue'
 import ContextInspector from './ContextInspector.vue'
 import SkillManager from '../../views/settings/SkillManager.vue'
+import PanelHeaderCollapse from '../common/PanelHeaderCollapse.vue'
 
 type RightTab = 'files' | 'inspector' | 'skills'
 
@@ -71,6 +83,7 @@ defineEmits<{
   (e: 'resize', event: MouseEvent): void
   (e: 'inspector-regenerate', payload: { novelId: string; chapterNum: number }): void
   (e: 'inspector-snapshot', payload: { snapshotId: string }): void
+  (e: 'toggle'): void
 }>()
 </script>
 
@@ -136,6 +149,11 @@ defineEmits<{
 .right-panel-content {
   flex: 1;
   overflow-y: auto;
+}
+
+.skills-footer {
+  padding: 10px 12px;
+  border-top: 1px solid var(--shuxia-divider);
 }
 
 .resize-handle {

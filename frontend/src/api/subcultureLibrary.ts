@@ -13,9 +13,15 @@ export interface SubcultureLibraryItem {
   id: string
   type: SubcultureType
   name: string
-  content: { entries: Array<{ key: string; value: string; tags?: string[]; examples?: string }> }
+  content: { entries: Array<{ key: string; value: string; tags?: string[]; examples?: string; source_doc_file?: string }> }
   tags: string[]
   source_package_id: string | null
+  /**
+   * 表级 source_doc_file（D2 双层存储）。
+   * 历史条目为 null（D1 迁移留 NULL），前端"查看原文"按钮需 v-if 守卫。
+   * P2 后端 API 已返回此字段。
+   */
+  source_doc_file?: string | null
   created_at: string
   updated_at: string
 }

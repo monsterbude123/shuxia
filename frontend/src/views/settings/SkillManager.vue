@@ -1,4 +1,3 @@
-<!-- deprecated: v0.4 统一工作台完成后移除 -->
 <template>
   <div class="sm-root">
     <!-- 头部操作 -->
